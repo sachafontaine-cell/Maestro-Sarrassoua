@@ -6,7 +6,7 @@ import { newCard, SEEDS } from './lib/srs'
 import { loadVoices } from './lib/speech'
 import { loadSdk, provider } from './lib/ai'
 import { route, go } from './lib/nav'
-import { startUpdates, setHomeCheck } from './lib/update'
+import { applyUpdate, onUpdateReady, startUpdates, setHomeCheck } from './lib/update'
 
 await load()
 
@@ -27,4 +27,10 @@ idle(() => { void loadVoices(); if (provider() === 'claude' && settings.get().ap
 
 // A new version is applied when you leave the app, never in the middle of a session.
 setHomeCheck(() => route.get().name !== 'session' && route.get().name !== 'placement')
+// A new version that arrives right after opening, before you've touched anything, is applied
+// at once (a blink), so you don't have to leave and come back to see it.
+const openedAt = Date.now()
+let touched = false
+addEventListener('pointerdown', () => { touched = true }, { once: true, capture: true })
+onUpdateReady(() => { if (!touched && Date.now() - openedAt < 20000 && route.get().name !== 'session' && route.get().name !== 'placement') applyUpdate() })
 startUpdates()
