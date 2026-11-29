@@ -287,6 +287,33 @@ await test('Gemini key: free tier, a whole session, recap, $0', async () => {
   await p.context().close()
 })
 
+await test('tap a word: verbs explained from the tutor’s notes, other words looked up; they join the review', async () => {
+  const p = await page()
+  await addKey(p)
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await p.getByText('Don’t know a word? Tap it.').waitFor()
+  await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
+  await speakTurn(p, 'Ayer yo va al mercado')
+  await p.getByText('¿Qué compró?').waitFor()
+  const n = posts(p).length
+  await p.getByRole('button', { name: 'compró', exact: true }).click()
+  await p.getByText('· you bought').waitFor()
+  await p.getByText('· comprar · past · usted').waitFor()
+  expect(posts(p).length === n, 'glossed verb: no extra request')
+  await shot(p, 'c-gloss')
+  await p.getByRole('button', { name: 'bien', exact: true }).click()
+  await p.getByText('· well, good').waitFor()
+  expect(posts(p).length === n + 1 && /You help a learner/.test(posts(p)[n].body.system[0].text), 'other word looked up once')
+  await speakTurn(p, 'terminar')
+  await p.getByRole('button', { name: 'Done' }).click()
+  await p.getByRole('button', { name: 'Progress' }).click()
+  await p.getByRole('button', { name: /learned/ }).click()
+  await p.getByRole('dialog').getByText('you bought (past, usted)').waitFor()
+  await p.context().close()
+})
+
 await test('microphone blocked: clear help, and typing still works', async () => {
   const p = await page()
   await addKey(p)

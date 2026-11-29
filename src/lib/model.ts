@@ -124,7 +124,7 @@ export interface Usage {
   id: string
   at: number
   session?: string
-  kind: 'turn' | 'recap' | 'placement' | 'check'
+  kind: 'turn' | 'recap' | 'placement' | 'check' | 'gloss'
   model: string
   input: number
   cacheWrite: number

@@ -1,12 +1,14 @@
 // The session: review, then the conversation, then the recap. Tap-to-talk with the big gold
 // mic (thumb reach), or hands-free: three big buttons and nothing to read.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { HINT_AFTER, live, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
+import { HINT_AFTER, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
 import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
 import { canListen } from '../lib/speech'
 import { Icon, Sheet, Spinner } from '../ui'
+import { hasGloss, tokens } from '../lib/gloss'
+import type { Gloss } from '../lib/reply'
 
 export function SessionScreen() {
   const l = live.use()
@@ -94,7 +96,7 @@ function Chat({ l }: { l: Live }) {
   useEffect(() => { const el = ref.current; if (el) el.scrollTop = el.scrollHeight }, [l.bubbles.length, l.bubbles[l.bubbles.length - 1]?.text, l.interim, l.error])
   return (
     <div class="chat" ref={ref} aria-live="polite">
-      <p class="scene"><b>{sc.title}</b><span>{sc.goal}</span></p>
+      <p class="scene"><b>{sc.title}</b><span>{sc.goal}</span><span class="small">Don’t know a word? Tap it.</span></p>
       {l.bubbles.map((b) => b.who === 'me' ? <Mine b={b} /> : (
         <TutorBubble b={b} hide={!!sc.phone && !shown[b.id] && (b.plays ?? 0) < HINT_AFTER} onShow={() => setShown({ ...shown, [b.id]: true })} />
       ))}
@@ -105,13 +107,29 @@ function Chat({ l }: { l: Live }) {
 }
 
 function TutorBubble({ b, hide, onShow }: { b: Bubble; hide: boolean; onShow: () => void }) {
+  const [pick, setPick] = useState<{ word: string; g?: Gloss | null; busy?: boolean } | null>(null)
   if (b.streaming && !b.text) return <div class="bubble tutor" aria-label="Thinking"><span class="dots"><i /><i /><i /></span></div>
   if (hide) return <button class="bubble tutor hidden-text press" onClick={onShow}><span><Icon.phone /> Phone call: listen first. The words show after the 3rd play (Repeat), or tap here.</span></button>
+  const tap = async (word: string) => {
+    if (pick?.word === word) { setPick(null); return }
+    setPick({ word, busy: true })
+    const g = await lookup(b.id, word)
+    setPick((cur) => (cur?.word === word ? { word, g } : cur))
+  }
+  const line = (text: string) => tokens(text).map((t) => t.word
+    ? <span role="button" tabIndex={0} class={`w${hasGloss(b.gloss, t.text) ? ' g' : ''}${pick?.word === t.text ? ' on' : ''}`} onClick={() => tap(t.text)} onKeyDown={(e) => { if (e.key === 'Enter') void tap(t.text) }}>{t.text}</span>
+    : t.text)
   return (
-    <button class="bubble tutor press" onClick={() => replay(b.id)} aria-label={`${b.text}. Tap to hear again.`}>
-      {b.segs ? b.segs.map((s) => <span class={s.lang === 'en' ? 'en' : ''}>{s.text}</span>) : <span>{b.text}</span>}
-      {!b.streaming && <span class="play"><Icon.speaker />Tap to hear again</span>}
-    </button>
+    <div class="bubble tutor">
+      {b.segs ? b.segs.map((s) => <span class={s.lang === 'en' ? 'en' : ''}>{s.lang === 'en' || b.streaming ? s.text : line(s.text)}</span>) : <span>{b.streaming ? b.text : line(b.text)}</span>}
+      {pick && (
+        <span class="gloss" role="status">
+          <b>{pick.word}</b>{' '}
+          {pick.busy ? <Spinner /> : pick.g ? <>· {pick.g.en}{pick.g.note && <span class="muted"> · {pick.g.note}</span>}</> : <span class="muted">· couldn’t look it up</span>}
+        </span>
+      )}
+      {!b.streaming && <button class="play press" onClick={() => replay(b.id)} aria-label="Hear it again"><Icon.speaker />Hear again</button>}
+    </div>
   )
 }
 

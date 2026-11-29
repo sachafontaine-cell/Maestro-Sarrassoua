@@ -267,3 +267,11 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .nudge.n1 { background: var(--tile); color: var(--text); }
 .nudge.n2 { background: var(--gold-bg); color: var(--gold-text); }
 .nudge.n3 { background: var(--red-bg); color: var(--red); }
+
+/* Tap a word for its meaning: glossed words have a dotted underline */
+.bubble.tutor .w { cursor: pointer; border-radius: 4px; }
+.bubble.tutor .w.g { text-decoration: underline dotted var(--gold); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.bubble.tutor .w.on { background: var(--gold-bg); }
+.bubble.tutor .gloss { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; padding: 6px 10px; margin-top: 2px; border-radius: 10px; background: var(--tile); }
+.bubble.tutor .gloss .spinner { width: 14px; height: 14px; }
+.bubble.tutor button.play { align-self: flex-start; min-height: 32px; }

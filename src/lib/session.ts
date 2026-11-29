@@ -10,9 +10,10 @@ import { blendLevel, dayKey, parseLevel, priorFrom, rankWeak, readyForStage2, we
 import { dueCards, newCard, review as reviewCard, DAY } from './srs'
 import { grade, norm, wordCount, type Grade } from './grade'
 import { command, RATE_STEP, type Command } from './commands'
-import { ReplyParser, type NoteMistake, type Seg } from './reply'
+import { ReplyParser, type Gloss, type NoteMistake, type Seg } from './reply'
+import { glossCue, glossFor, parseGloss } from './gloss'
 import { AiError, call, type Msg } from './ai'
-import { ENGLISH, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
+import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
 import { listen, loadVoices, MicError, SpeakQueue, stopSpeaking, unlockSpeech, type Listening } from './speech'
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
@@ -26,7 +27,7 @@ export type Status = 'idle' | 'waiting' | 'listening' | 'thinking' | 'speaking' 
 
 export interface Correction extends NoteMistake { revealed: boolean }
 /** plays: how many times a tutor line was heard. From the 3rd, its words show (phone call) and it's slower. */
-export interface Bubble { id: string; who: 'tutor' | 'me'; text: string; segs?: Seg[]; corrections?: Correction[]; streaming?: boolean; plays?: number }
+export interface Bubble { id: string; who: 'tutor' | 'me'; text: string; segs?: Seg[]; corrections?: Correction[]; streaming?: boolean; plays?: number; gloss?: Gloss[] }
 export const HINT_AFTER = 3
 export interface ReviewItem { card: Card; heard?: string; grade?: Grade }
 export interface Recap { fixes: Fix[]; words: Word[]; noteEn: string; noteEs: string; level?: string; added: number; spoke: number; minutes: number; reviewed: number; reviewOk: number }
@@ -51,6 +52,8 @@ export interface Live {
   myWords: number
   tutorWords: number
   struggle: boolean
+  /** Words tapped for their meaning (they join the review list at the recap). */
+  looked: Gloss[]
   recap?: Recap
 }
 
@@ -103,7 +106,7 @@ export function startSession(o: StartOpts) {
   paused = null
   live.set({
     id: uid(), stage: p.stage, scenario: o.scenario, handsFree: o.handsFree, phase: items.length ? 'review' : 'talk', status: 'idle',
-    startedAt: now, review: { items, index: 0 }, bubbles: [], interim: '', mistakes: [], words: [], asks: 0, turns: 0, myWords: 0, tutorWords: 0, struggle: false,
+    startedAt: now, review: { items, index: 0 }, bubbles: [], interim: '', mistakes: [], words: [], asks: 0, turns: 0, myWords: 0, tutorWords: 0, struggle: false, looked: [],
   })
   if (!profile.get().today || profile.get().today!.date !== dayKey(now) || profile.get().today!.scenario !== o.scenario) {
     setProfile({ today: { date: dayKey(now), stage: p.stage, scenario: o.scenario } })
@@ -307,6 +310,25 @@ export function repeatLast() {
   if (waiter) waiter(RETRY)
 }
 
+/** What a tapped word means: from the tutor's gloss, or looked up (and remembered). */
+export async function lookup(bubbleId: string, word: string): Promise<Gloss | null> {
+  const l = live.get()
+  const b = l?.bubbles.find((x) => x.id === bubbleId)
+  if (!l || !b) return null
+  const note = (g: Gloss) => patch((cur) => ({ looked: cur.looked.some((x) => norm(x.w) === norm(g.w)) ? cur.looked : [...cur.looked, g] }))
+  const known = glossFor(b.gloss, word)
+  if (known) { note(known); return known }
+  try {
+    const res = await call({ system: [GLOSS], messages: [{ role: 'user', content: `Sentence: "${b.text}"\nWord: "${word}"` }], maxTokens: 200, kind: 'gloss', session: l.id, json: true })
+    const r = parseGloss(res.text)
+    if (!r) return null
+    const g: Gloss = { w: word, ...r }
+    patch((cur) => ({ bubbles: cur.bubbles.map((x) => (x.id === bubbleId ? { ...x, gloss: [...(x.gloss ?? []), g] } : x)) }))
+    note(g)
+    return g
+  } catch { return null }
+}
+
 /** Counts one more play of a tutor line; returns the new count. */
 function bumpPlays(id: string): number {
   let n = 0
@@ -462,7 +484,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
       addMistakes(ms)
       patch((cur) => {
         // Corrections belong under the learner's last message.
-        const bubbles = cur.bubbles.map((b) => (b.id === id ? { ...b, text: segs.map((s) => s.text).join(' '), segs, streaming: false, plays: 1 } : b))
+        const bubbles = cur.bubbles.map((b) => (b.id === id ? { ...b, text: segs.map((s) => s.text).join(' '), segs, streaming: false, plays: 1, gloss: notes.gloss } : b))
         for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i].who === 'me') { if (corrections.length) bubbles[i] = { ...bubbles[i], corrections }; break }
         return {
           bubbles,
@@ -522,6 +544,8 @@ async function recapPhase(g: number) {
   alive(g)
   if (!fixes.length) ({ fixes, words, cards: newCards } = localRecap(l, now))
   if (!noteEn) noteEn = l.turns ? 'Good work today. Keep speaking in full sentences.' : 'Review done.'
+  // Words looked up during the conversation: worth remembering (up to 3).
+  newCards = [...newCards, ...l.looked.slice(0, 3).map((g) => newCard({ cue: glossCue(g), answer: g.w, type: g.note ? 'verb' : 'vocab', source: 'word' }, now))]
   const added = addCards(newCards, now)
   const spoke = l.myWords + l.tutorWords ? Math.round((100 * l.myWords) / (l.myWords + l.tutorWords)) : 0
   const recap: Recap = { fixes: fixes.slice(0, 3), words: words.slice(0, 3), noteEn, noteEs, level, added, spoke, minutes, reviewed, reviewOk }

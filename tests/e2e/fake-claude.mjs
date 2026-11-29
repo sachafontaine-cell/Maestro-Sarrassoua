@@ -5,6 +5,7 @@ const notes = (m = [], extra = {}) => `<notes>${JSON.stringify({ m, struggle: fa
 
 export function tutorReply(body) {
   const sys = (body.system || []).map((b) => b.text).join('\n')
+  if (sys.startsWith('You help a learner of Spanish')) return JSON.stringify({ en: 'well, good', note: '' })
   if (sys.startsWith('You are a Spanish placement examiner')) {
     const msgs0 = body.messages || []
     const u = typeof msgs0[0].content === 'string' ? msgs0[0].content : msgs0[0].content.map((b) => b.text).join('')
@@ -26,7 +27,7 @@ export function tutorReply(body) {
   }
   if (/Start the scene now/.test(said)) return `<say>¡Buenos días! ¿Qué limpio primero hoy, la cocina o el baño?</say>${notes()}`
   if (/en ingl[eé]s/i.test(said)) return `<say lang="en">I asked what you did yesterday.</say><say>¿Qué hizo ayer?</say>${notes()}`
-  if (/yo va/i.test(said)) return `<say>¿Ayer fue al mercado? ¡Qué bien! ¿Qué compró?</say>${notes([{ t: 'verb', said: 'Ayer yo va al mercado', fix: 'Ayer fui al mercado', why: 'ir in the past: yo fui', big: true, ask: false }], { new: [{ es: 'la llave', en: 'the faucet' }] })}`
+  if (/yo va/i.test(said)) return `<say>¿Ayer fue al mercado? ¡Qué bien! ¿Qué compró?</say>${notes([{ t: 'verb', said: 'Ayer yo va al mercado', fix: 'Ayer fui al mercado', why: 'ir in the past: yo fui', big: true, ask: false }], { new: [{ es: 'la llave', en: 'the faucet' }], gloss: [{ w: 'compró', en: 'you bought', note: 'comprar · past · usted' }, { w: 'fue', en: 'you went', note: 'ir · past · usted' }] })}`
   if (/nager/i.test(said)) return `<say>¿Cómo se dice "nager" en español?</say>${notes([{ t: 'french', said: 'nager', fix: 'nadar', why: 'French nager → nadar', big: true, ask: true }])}`
   return `<say>Muy bien. ¿Y después qué hago?</say>${notes()}`
 }

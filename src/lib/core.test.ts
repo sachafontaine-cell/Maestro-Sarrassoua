@@ -264,3 +264,17 @@ describe('daily reminders', () => {
     expect(u.searchParams.get('recur')).toBe('RRULE:FREQ=DAILY')
   })
 })
+
+import { tokens, glossFor, glossCue, parseGloss } from './gloss'
+describe('tap a word', () => {
+  it('cuts a line into words and finds their meaning', () => {
+    expect(tokens('¿Qué compró, usted?').filter((t) => t.word).map((t) => t.text)).toEqual(['Qué', 'compró', 'usted'])
+    const g = [{ w: 'compró', en: 'you bought', note: 'comprar · past · usted' }, { w: 'la aspiradora', en: 'the vacuum' }]
+    expect(glossFor(g, 'Compró')?.en).toBe('you bought')
+    expect(glossFor(g, 'aspiradora')?.en).toBe('the vacuum')
+    expect(glossFor(g, 'la')).toBeUndefined() // a small word inside an expression isn't the expression
+    expect(glossCue(g[0])).toBe('you bought (past, usted)')
+    expect(parseGloss('{"en":"the kitchen","note":""}')).toEqual({ en: 'the kitchen' })
+    expect(parseNotes('<notes>{"m":[],"gloss":[{"w":"fue","en":"you went","note":"ir · past · usted"}]}</notes>').gloss[0].w).toBe('fue')
+  })
+})

@@ -6,7 +6,8 @@ import { MISTAKE_TYPES, type MistakeType, type Word } from './model'
 
 export interface Seg { text: string; lang: 'es' | 'en' }
 export interface NoteMistake { type: MistakeType; said: string; fix: string; why: string; big: boolean; ask: boolean }
-export interface Notes { mistakes: NoteMistake[]; struggle: boolean; done: boolean; words: Word[] }
+export interface Gloss { w: string; en: string; note?: string }
+export interface Notes { mistakes: NoteMistake[]; struggle: boolean; done: boolean; words: Word[]; gloss: Gloss[] }
 
 const SENTENCE_END = /[.!?…](?:["»”')\]]*)\s+/g
 
@@ -100,7 +101,7 @@ export class ReplyParser {
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
 export function parseNotes(all: string): Notes {
-  const empty: Notes = { mistakes: [], struggle: false, done: false, words: [] }
+  const empty: Notes = { mistakes: [], struggle: false, done: false, words: [], gloss: [] }
   const m = /<notes>([\s\S]*?)(?:<\/notes>|$)/.exec(all)
   if (!m) return empty
   let j: Record<string, unknown>
@@ -121,5 +122,9 @@ export function parseNotes(all: string): Notes {
   for (const w of (Array.isArray(j.new) ? j.new : []) as Record<string, unknown>[]) {
     if (w && str(w.es) && str(w.en)) words.push({ es: str(w.es, 60), en: str(w.en, 60) })
   }
-  return { mistakes: mistakes.slice(0, 4), struggle: j.struggle === true, done: j.done === true, words: words.slice(0, 3) }
+  const gloss: Gloss[] = []
+  for (const g of (Array.isArray(j.gloss) ? j.gloss : []) as Record<string, unknown>[]) {
+    if (g && str(g.w) && str(g.en)) gloss.push({ w: str(g.w, 60), en: str(g.en, 80), ...(str(g.note) ? { note: str(g.note, 80) } : {}) })
+  }
+  return { mistakes: mistakes.slice(0, 4), struggle: j.struggle === true, done: j.done === true, words: words.slice(0, 3), gloss: gloss.slice(0, 6) }
 }
