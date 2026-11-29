@@ -7,6 +7,7 @@ import { go, open, overlays } from '../lib/nav'
 import { startSession } from '../lib/session'
 import { Fleur, Icon, Sheet } from '../ui'
 import { useEffect } from 'preact/hooks'
+import { URGENT_TEXT, urgency } from '../lib/reminders'
 
 export function Home() {
   const p = profile.use()
@@ -72,6 +73,9 @@ export function Home() {
       )}
 
       <div class="startdock">
+        {!doneToday.length && s.apiKey && urgency(s.reminderStart, new Date(now)) >= 0 && (
+          <p class={`nudge n${urgency(s.reminderStart, new Date(now))}`} role="status">{URGENT_TEXT[urgency(s.reminderStart, new Date(now))]}{days > 0 && urgency(s.reminderStart, new Date(now)) >= 2 ? ` Your ${days}-day streak is on the line.` : ''}</p>
+        )}
         {!s.apiKey ? (
           <>
             <button class="btn btn-primary btn-big press" onClick={() => go('settings', 'key')}>Add your AI key</button>

@@ -260,3 +260,10 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .sesshead .phases { gap: 2px; min-width: 0; }
 .sesshead .phases span { padding: 4px 7px; font-size: 12.5px; }
 .sesshead .pill { padding: 0 10px; font-size: 13px; gap: 4px; }
+
+/* Home: today's nudge, more urgent as the day goes on (until practised) */
+.nudge { text-align: center; font-weight: 600; padding: 10px 12px; border-radius: 14px; font-size: 15px; }
+.nudge.n0 { color: var(--muted); font-weight: 500; }
+.nudge.n1 { background: var(--tile); color: var(--text); }
+.nudge.n2 { background: var(--gold-bg); color: var(--gold-text); }
+.nudge.n3 { background: var(--red-bg); color: var(--red); }

@@ -56,6 +56,10 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 | Stage 1 / Stage 2, placement test | Progress → Level and Stage (Home's unlock banner leads there) |
 | Today's scenario | Home → Change |
 | Backup | Settings → Backup |
+| Daily reminder times | Settings → Daily reminders (first one; the others follow). After a change it walks you through updating Google Calendar |
+
+## Daily reminders
+Four a day, from the time in Settings (8:30 → 8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urgent; short, one consistent daily cue, and streak ("don't lose it") wording only later in the day, as habit and reminder research suggests. The alerts come from **Google Calendar** (daily events marked *free*, alert at the time of the event): a web app can't ring by itself while it's closed. Already practised? Just dismiss them. Home shows the same ladder and stops nudging once today's session is done.
 
 ## Cost
 **Gemini (default): free** on the free tier. If it says the free limit is reached, wait a minute; when one Flash model is busy the app tries the next one by itself.

@@ -244,3 +244,23 @@ describe('placement level, computed on the phone', () => {
     expect(r.summary).toBe('n0 n1 n2')
   })
 })
+
+import { ladder, urgency, calendarLink, fmt12 } from './reminders'
+describe('daily reminders', () => {
+  it('8:30 gives 8:30, 12:30, 6:30 p.m. and 9:00 p.m.', () => {
+    expect(ladder('08:30').map((r) => fmt12(r.at))).toEqual(['8:30 a.m.', '12:30 p.m.', '6:30 p.m.', '9:00 p.m.'])
+  })
+  it('gets more urgent through the day', () => {
+    const at = (h: number, m = 0) => new Date(2026, 10, 30, h, m)
+    expect(urgency('08:30', at(7))).toBe(-1)
+    expect(urgency('08:30', at(8, 30))).toBe(0)
+    expect(urgency('08:30', at(13))).toBe(1)
+    expect(urgency('08:30', at(19))).toBe(2)
+    expect(urgency('08:30', at(22))).toBe(3)
+  })
+  it('makes a daily Google Calendar event link', () => {
+    const u = new URL(calendarLink(ladder('08:30')[0], 'https://x/', new Date(2026, 10, 30)))
+    expect(u.searchParams.get('dates')).toBe('20261130T083000/20261130T084500')
+    expect(u.searchParams.get('recur')).toBe('RRULE:FREQ=DAILY')
+  })
+})

@@ -15,6 +15,7 @@ import { live } from '../lib/session'
 import { backupName, makeBackup, readBackup, restoreBackup } from '../lib/backup'
 import { checkForUpdate, updateNow } from '../lib/update'
 import { Fleur, Icon, Spinner, Switch } from '../ui'
+import { calendarLink, fmt12, ladder } from '../lib/reminders'
 
 const AI_STUDIO = 'https://aistudio.google.com/apikey'
 const CONSOLE = 'https://console.anthropic.com/settings/keys'
@@ -32,6 +33,7 @@ export function Settings() {
       </div>
       <KeySection />
       <VoiceSection />
+      <ReminderSection />
       <AccentSection />
       <BackupSection />
       <CostSection />
@@ -129,6 +131,35 @@ function VoiceSection() {
       {!canListen() && <p class="setnote">Speech recognition isn’t available in this browser: use Chrome. You can still type.</p>}
       {mic.heard && <p class="setnote">Heard: “{mic.heard}”</p>}
       {mic.err && <p class="setnote" style={{ color: 'var(--danger)' }} role="alert">{mic.err}</p>}
+    </section>
+  )
+}
+
+function ReminderSection() {
+  const s = settings.use()
+  const rungs = ladder(s.reminderStart)
+  const synced = s.reminderCalendar === s.reminderStart
+  const app = location.origin + location.pathname
+  return (
+    <section class="section" id="reminders" aria-label="Reminders">
+      <span class="label">Daily reminders</span>
+      <div class="setgroup">
+        <div class="setrow">
+          <span class="grow"><b>First reminder</b><br /><span class="muted">The others follow, more urgent, until you’ve practised.</span></span>
+          <input class="field" type="time" style={{ width: '120px', height: '44px' }} aria-label="First reminder time" value={s.reminderStart} onChange={(e) => { const v = (e.target as HTMLInputElement).value; if (v) setSettings({ reminderStart: v }) }} />
+        </div>
+        {rungs.map((r) => <div class="setrow"><span class="setval num" style={{ minWidth: '78px', maxWidth: 'none' }}>{fmt12(r.at)}</span><span class="grow">{r.title.replace('Hablemos · ', '')}</span></div>)}
+      </div>
+      {synced ? (
+        <p class="setnote">✓ These are in your Google Calendar, with an alert at each time. Already practised? Just dismiss them.</p>
+      ) : (
+        <div class="card card-pad stack">
+          <p><b>Update your Google Calendar</b></p>
+          <p class="muted">1. In Google Calendar, delete the old “Hablemos ·” reminders (each: ⋮ → Delete → All events). 2. Add each new one below and set its notification to <b>At time of event</b>.</p>
+          {rungs.map((r) => <a class="btn btn-quiet btn-sm press" href={calendarLink(r, app)} target="_blank" rel="noopener">Add {fmt12(r.at)}<Icon.out /></a>)}
+          <button class="btn btn-primary btn-sm press" onClick={() => setSettings({ reminderCalendar: s.reminderStart })}>Done: all 4 are in my calendar</button>
+        </div>
+      )}
     </section>
   )
 }
