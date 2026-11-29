@@ -293,7 +293,7 @@ await test('tap a word: verbs explained from the tutor’s notes, other words lo
   await p.goto(BASE)
   await p.getByRole('button', { name: 'Start today’s session' }).click()
   await p.getByRole('button', { name: 'Skip to the conversation' }).click()
-  await p.getByText('Don’t know a word? Tap it.').waitFor()
+  await p.getByText(/Don’t know a word\? Tap it, or ask “¿Qué significa…\?”\. Lost\? Say “en inglés”\./).waitFor()
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   await speakTurn(p, 'Ayer yo va al mercado')
   await p.getByText('¿Qué compró?').waitFor()

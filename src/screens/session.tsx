@@ -96,7 +96,7 @@ function Chat({ l }: { l: Live }) {
   useEffect(() => { const el = ref.current; if (el) el.scrollTop = el.scrollHeight }, [l.bubbles.length, l.bubbles[l.bubbles.length - 1]?.text, l.interim, l.error])
   return (
     <div class="chat" ref={ref} aria-live="polite">
-      <p class="scene"><b>{sc.title}</b><span>{sc.goal}</span><span class="small">Don’t know a word? Tap it.</span></p>
+      <p class="scene"><b>{sc.title}</b><span>{sc.goal}</span><span class="small">Don’t know a word? Tap it, or ask “¿Qué significa…?”. Lost? Say “en inglés”.</span></p>
       {l.bubbles.map((b) => b.who === 'me' ? <Mine b={b} /> : (
         <TutorBubble b={b} hide={!!sc.phone && !shown[b.id] && (b.plays ?? 0) < HINT_AFTER} onShow={() => setShown({ ...shown, [b.id]: true })} />
       ))}
