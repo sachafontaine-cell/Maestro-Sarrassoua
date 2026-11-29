@@ -1,9 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#0D235A"/><g transform="translate(256 256) scale(0.86) translate(-256 -256)">
-    <path d="M86 112 h228 a40 40 0 0 1 40 40 v108 a40 40 0 0 1 -40 40 h-150 l-58 50 l10 -50 h-30 a40 40 0 0 1 -40 -40 v-108 a40 40 0 0 1 40 -40 z" fill="#E0A21C"/>
-    <path d="M86 112 h228 a40 40 0 0 1 40 40 v20 h-308 v-20 a40 40 0 0 1 40 -40 z" fill="#B5850F" opacity=".35"/>
-    <path d="M136 208 v24 M168 192 v56 M200 200 v40 M232 186 v68 M264 202 v36" stroke="#0D235A" stroke-width="16" stroke-linecap="round"/>
-    <path d="M238 244 h192 a36 36 0 0 1 36 36 v92 a36 36 0 0 1 -36 36 h-22 l8 46 l-54 -46 h-124 a36 36 0 0 1 -36 -36 v-92 a36 36 0 0 1 36 -36 z" fill="#F7F3EA" stroke="#0D235A" stroke-width="14"/>
-    <g transform="translate(292 287.36) scale(0.84)" fill="#0D235A"><path d="M50 2 C67 20 68 42 50 62 C32 42 33 20 50 2 Z"/>
+    <g transform="translate(196 300) scale(1)"><path d="M-190 420 L-150 260 C-140 185 -95 158 -52 148 L0 205 L52 148 C95 158 140 185 150 260 L190 420 Z" fill="#FBFAF6"/>
+  <path d="M-52 148 L-20 215 L0 205 Z M52 148 L20 215 L0 205 Z" fill="#E7E3DA"/>
+  <path d="M-38 140 L0 205 L38 140 Z" fill="#B97A4E"/>
+  <rect x="-40" y="95" width="80" height="60" rx="20" fill="#B97A4E"/>
+  <ellipse cx="-104" cy="12" rx="20" ry="32" fill="#D99A6C"/><ellipse cx="104" cy="12" rx="20" ry="32" fill="#D99A6C"/>
+  <ellipse cx="-104" cy="14" rx="9" ry="16" fill="#B97A4E" opacity=".5"/><ellipse cx="104" cy="14" rx="9" ry="16" fill="#B97A4E" opacity=".5"/>
+  <path d="M0 -132 C70 -132 104 -80 104 -10 C104 70 66 128 0 128 C-66 128 -104 70 -104 -10 C-104 -80 -70 -132 0 -132 Z" fill="#D99A6C"/>
+  <!-- dark hair (his teaching days): full on the sides, thinner on top with a higher hairline,
+       and just a touch of gray at the temples -->
+  <path d="M-102 -16 C-116 -70 -100 -118 -60 -134 C-78 -108 -86 -78 -84 -46 C-90 -30 -94 -14 -96 18 C-102 8 -104 -4 -102 -16 Z" fill="#2E211B"/>
+  <path d="M102 -16 C116 -70 100 -118 60 -134 C78 -108 86 -78 84 -46 C90 -30 94 -14 96 18 C102 8 104 -4 102 -16 Z" fill="#2E211B"/>
+  <!-- thinner top: a dark layer with the scalp showing at the front -->
+  <path d="M-62 -134 C-30 -152 30 -152 62 -134 C46 -124 26 -118 0 -118 C-26 -118 -46 -124 -62 -134 Z" fill="#2E211B"/>
+  <path d="M-58 -120 C-34 -112 -12 -110 4 -112 C-8 -118 -30 -124 -48 -130 Z" fill="#2E211B" opacity=".85"/>
+  <path d="M-36 -126 C-16 -136 16 -138 40 -130 M-20 -116 C0 -124 24 -124 44 -118" stroke="#4A372D" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
+  <!-- a little gray at the temples -->
+  <path d="M-92 -44 C-96 -30 -98 -16 -98 -2 C-94 -14 -90 -28 -86 -40 Z" fill="#B9B4AC"/>
+  <path d="M92 -44 C96 -30 98 -16 98 -2 C94 -14 90 -28 86 -40 Z" fill="#B9B4AC"/>
+  <!-- one faint forehead line -->
+  <path d="M-36 -70 C-12 -76 12 -76 36 -70" stroke="#B97A4E" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>
+  <!-- eyebrows -->
+  <path d="M-82 -42 C-66 -54 -40 -54 -22 -44" stroke="#1E1511" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M82 -42 C66 -54 40 -54 22 -44" stroke="#1E1511" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <!-- smiling eyes -->
+  <path d="M-70 -8 C-60 -20 -42 -20 -32 -8" stroke="#3A2318" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M70 -8 C60 -20 42 -20 32 -8" stroke="#3A2318" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M-74 4 C-68 10 -60 12 -52 12 M74 4 C68 10 60 12 52 12" stroke="#B97A4E" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- glasses: thin gold rectangular frames -->
+  <rect x="-96" y="-32" width="82" height="50" rx="12" fill="#ffffff" fill-opacity=".14" stroke="#8A6630" stroke-width="5"/>
+  <rect x="14" y="-32" width="82" height="50" rx="12" fill="#ffffff" fill-opacity=".14" stroke="#8A6630" stroke-width="5"/>
+  <path d="M-14 -18 C-6 -24 6 -24 14 -18 M-96 -20 L-112 -14 M96 -20 L112 -14" stroke="#8A6630" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- nose -->
+  <path d="M-4 -4 C-8 16 -16 32 -24 40 C-14 50 -4 46 0 42 C4 46 14 50 24 40 C16 32 10 16 6 2" fill="#B97A4E" opacity=".55"/>
+  <!-- cheeks -->
+  <circle cx="-66" cy="48" r="18" fill="#E0705A" opacity=".22"/><circle cx="66" cy="48" r="18" fill="#E0705A" opacity=".22"/>
+  <!-- big smile -->
+  <path d="M-62 60 C-60 66 -58 70 -54 74" stroke="#B97A4E" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M62 60 C60 66 58 70 54 74" stroke="#B97A4E" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M-50 64 C-30 72 30 72 50 64 C42 98 22 112 0 112 C-22 112 -42 98 -50 64 Z" fill="#6E2A20"/>
+  <path d="M-46 66 C-28 74 28 74 46 66 C44 76 40 82 34 86 C14 90 -14 90 -34 86 C-40 82 -44 76 -46 66 Z" fill="#FFFDF6"/>
+  <path d="M-20 100 C-8 106 8 106 20 100 C12 108 -12 108 -20 100 Z" fill="#C4574A"/></g>
+    <path d="M276 50 h176 a34 34 0 0 1 34 34 v92 a34 34 0 0 1 -34 34 h-80 l-58 42 l10 -42 h-48 a34 34 0 0 1 -34 -34 v-92 a34 34 0 0 1 34 -34 z" fill="#E0A21C"/>
+    <text x="364" y="146.4" text-anchor="middle" font-family="DM Serif Display, Georgia, serif" font-size="40" fill="#0D235A">¡Hablemos!</text>
+    <circle cx="428" cy="428" r="36" fill="#0D235A" stroke="#E0A21C" stroke-width="5"/><g transform="translate(404 405.92) scale(0.48)" fill="#E0A21C"><path d="M50 2 C67 20 68 42 50 62 C32 42 33 20 50 2 Z"/>
   <path d="M46 58 C29 63 10 54 11 38 C12 25 30 22 34 33 C37 42 30 46 26 42 C28 52 38 54 47 50 Z"/>
   <path d="M54 58 C71 63 90 54 89 38 C88 25 70 22 66 33 C63 42 70 46 74 42 C72 52 62 54 53 50 Z"/>
   <rect x="28" y="59" width="44" height="9" rx="4"/>

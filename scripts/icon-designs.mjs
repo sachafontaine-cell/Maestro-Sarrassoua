@@ -1,3 +1,4 @@
+import { teacher } from './teacher.mjs'
 // The app icon. Navy and gold like the other Fontaine apps, with the family fleur-de-lis
 // (same drawing as the Control Center icon) small on it.
 export const NAVY = '#0D235A', GOLD = '#E0A21C', GOLD_DARK = '#B5850F', CREAM = '#F7F3EA'
@@ -11,6 +12,13 @@ const FLEUR = `<path d="M50 2 C67 20 68 42 50 62 C32 42 33 20 50 2 Z"/>
 export const fleur = (cx, cy, w, fill) => { const k = w / 100; return `<g transform="translate(${cx - 50 * k} ${cy - 46 * k}) scale(${k})" fill="${fill}">${FLEUR}</g>` }
 
 export const DESIGNS = {
+  // Señor Sarrassoua says "¡Hablemos!" from a gold speech bubble; the fleur-de-lis signs the corner.
+  sarrassoua: (s = 1) => `<g transform="translate(256 256) scale(${s}) translate(-256 -256)">
+    ${teacher(196, 300, 1.0)}
+    <path d="M276 50 h176 a34 34 0 0 1 34 34 v92 a34 34 0 0 1 -34 34 h-80 l-58 42 l10 -42 h-48 a34 34 0 0 1 -34 -34 v-92 a34 34 0 0 1 34 -34 z" fill="${GOLD}"/>
+    <text x="364" y="146.4" text-anchor="middle" font-family="DM Serif Display, Georgia, serif" font-size="40" fill="${NAVY}">¡Hablemos!</text>
+    <circle cx="428" cy="428" r="36" fill="${NAVY}" stroke="${GOLD}" stroke-width="5"/>${fleur(428, 428, 48, GOLD)}
+  </g>`,
   // Two speech bubbles in conversation: a gold one (the tutor) and a cream one (you), with
   // sound waves between them; the fleur-de-lis sits small in the cream bubble.
   bubbles: (s = 1) => `<g transform="translate(256 256) scale(${s}) translate(-256 -256)">

@@ -1,7 +1,7 @@
 # Hablemos
 
 Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, 15–20 minutes a day.
-Same family as Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis.
+Same family as Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis. The icon is Señor Sarrassoua, my high-school Spanish teacher, saying “¡Hablemos!”.
 
 - **Open it:** https://sachafontaine-cell.github.io/Maestro-Sarrassoua/ then Chrome ⋮ → *Install app* (or *Add to Home screen*).
 - **Update:** Settings → the version at the bottom checks right away. The app also checks when opened and every 30 minutes, and updates when you leave it (never mid-session).
@@ -82,7 +82,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 The first screen needs no network: everything is read from the phone at start. The Claude library (only if you use Claude) loads in the background after the first screen. The tutor's answer streams in, and each sentence is spoken as soon as it arrives. Review grading, voice commands, scheduling and today's pick are plain code (milliseconds).
 
 ## Develop
-`npm install`, `npm run dev`, `npm test` (reply streaming, voice commands, grading, review intervals, cost, level/streak/unlock, voices, backup), `npm run e2e` (builds, then an emulated Pixel 7 in Chromium with a fake microphone, voice, Gemini and Claude: first run, a Gemini session, a whole tap-to-talk session with voice commands, hands-free, blocked microphone, wrong key, placement test, backup, Stage 2 phone call, offline start, dark mode). Icon: `npm run icons` (design in `scripts/icon-designs.mjs`).
+`npm install`, `npm run dev`, `npm test` (reply streaming, voice commands, grading, review intervals, cost, level/streak/unlock, voices, backup), `npm run e2e` (builds, then an emulated Pixel 7 in Chromium with a fake microphone, voice, Gemini and Claude: first run, a Gemini session, a whole tap-to-talk session with voice commands, hands-free, blocked microphone, wrong key, placement test, backup, Stage 2 phone call, offline start, dark mode). Icon: `npm run icons` (design in `scripts/icon-designs.mjs`, the teacher in `scripts/teacher.mjs`).
 
 Files: `src/lib/session.ts` (the session), `ai.ts` + `gemini.ts` (the AI), `prompts.ts` (what the tutor is told), `reply.ts` (reads the streamed answer), `speech.ts` (mic and voice), `srs.ts` (review), `plan.ts` (today's pick, level, unlock), `data.ts`/`db.ts` (IndexedDB); screens in `src/screens/`.
 
