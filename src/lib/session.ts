@@ -18,9 +18,12 @@ import { listen, loadVoices, MicError, SpeakQueue, stopSpeaking, unlockSpeech, t
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
+// The whole session fits in 15 minutes, counted from the start: review up to 2 minutes,
+// the conversation wraps up from 12½ and ends by 14, then the 1-minute recap.
+export const TOTAL_MS = 15 * 60000
 export const REVIEW_MS = 2 * 60000
-export const WRAP_MS = 12 * 60000
-export const END_MS = 15.5 * 60000
+export const WRAP_MS = 12.5 * 60000
+export const END_MS = 14 * 60000
 
 export type Phase = 'review' | 'talk' | 'recap' | 'done'
 export type Status = 'idle' | 'waiting' | 'listening' | 'thinking' | 'speaking' | 'paused'
@@ -419,7 +422,7 @@ async function talkLoop(g: number) {
   const now = Date.now()
   const weak = rankWeak(weakness(mistakes.get(), Object.values(sessions.get()), now, priorFrom(profile.get())))
   const words = Object.values(cards.get()).filter((c) => c.step <= 2).sort((a, b) => b.created - a.created).slice(0, 4)
-  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, minutes: 13 })]
+  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
   patch({ talkAt: Date.now() })
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)
   for (;;) {
@@ -429,11 +432,11 @@ async function talkLoop(g: number) {
     if (c) { if (await onCommand(c, g)) return; continue }
     addMine(heard)
     const notes: Msg[] = []
-    const elapsed = Date.now() - (live.get()!.talkAt ?? Date.now())
+    const elapsed = Date.now() - live.get()!.startedAt
     if (modeNote) { notes.push({ role: 'system', content: modeNote }); modeNote = null }
     if (elapsed > WRAP_MS && !wrapSent) { wrapSent = true; notes.push({ role: 'system', content: WRAP_UP }) }
     const done = await tutorTurn([{ role: 'user', content: heard }, ...notes], g)
-    if (done || Date.now() - (live.get()!.talkAt ?? Date.now()) > END_MS) { patch({ phase: 'recap' }); return }
+    if (done || Date.now() - live.get()!.startedAt > END_MS) { patch({ phase: 'recap' }); return }
   }
 }
 

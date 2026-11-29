@@ -161,3 +161,40 @@ export async function geminiStream(key: string, system: string, msgs: GeminiMsg[
   }
   throw last
 }
+
+// ---- Ears: what the learner said, written down exactly (from a short WAV recording).
+const HEAR = `Transcribe this recording of a Spanish learner (native French speaker) speaking Spanish. Write exactly the words they said, in the language they said them: keep their grammar mistakes, wrong verb forms, and any French or English words exactly as spoken. Do not correct, translate, complete or add anything. Spanish spelling with accents. If there is no speech, or only noise, output nothing. Output only the transcription.`
+
+export async function geminiTranscribe(key: string, wavB64: string, lang: string): Promise<string> {
+  if (!modelsCache || modelsCache.key !== key || Date.now() - modelsCache.at > 6 * 3600000) {
+    try { modelsCache = { key, list: await flashModels(key), at: Date.now() } } catch { /* use what we have */ }
+  }
+  // Flash-Lite first (fast, and its own free quota), then the regular Flash models.
+  const all = modelsCache?.list ?? []
+  const order = [...all.filter((m) => /lite/.test(m)), ...modelOrder(settings.get().geminiModel, all).filter((m) => !/lite/.test(m))]
+    .filter((m) => (busyUntil.get(m) ?? 0) < Date.now()).slice(0, 4)
+  if (!order.length) order.push(settings.get().geminiModel ?? 'gemini-flash-latest')
+  const contents = [{ role: 'user', parts: [{ text: `${HEAR}\nAccent: ${lang}.` }, { inlineData: { mimeType: 'audio/wav', data: wavB64 } }] }]
+  const think = (m: string) => (/^gemini-2\.5/.test(m) ? { thinkingBudget: 0 } : /^gemini-[3-9]/.test(m) ? { thinkingLevel: 'low' } : undefined)
+  let last: unknown
+  for (const model of order) {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 20000)
+    try {
+      const t = think(model)
+      const body = JSON.stringify({ contents, generationConfig: { maxOutputTokens: 400, temperature: 0, ...(t ? { thinkingConfig: t } : {}) } })
+      const r = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, signal: ctrl.signal })
+      if (!r.ok) {
+        const f = await failure(r, model, false)
+        if (f === 'drop-thinking') continue
+        throw f
+      }
+      return answerText(await r.json()).replace(/\s+/g, ' ').trim()
+    } catch (e) {
+      last = e
+      if (e instanceof GeminiError && !e.retry) throw e
+      busyUntil.set(model, Date.now() + 5 * 60000)
+    } finally { clearTimeout(timer) }
+  }
+  throw last instanceof GeminiError ? last : new GeminiError('Gemini couldn’t hear that. Try again, or type it.', 0, true)
+}

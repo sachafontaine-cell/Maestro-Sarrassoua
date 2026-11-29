@@ -278,3 +278,29 @@ describe('tap a word', () => {
     expect(parseNotes('<notes>{"m":[],"gloss":[{"w":"fue","en":"you went","note":"ir · past · usted"}]}</notes>').gloss[0].w).toBe('fue')
   })
 })
+
+import { mergeHeard } from './speech'
+import { wav, Voice } from './ears'
+describe('hearing', () => {
+  it('joins results without repeating words (Chrome on Android repeats them)', () => {
+    expect(mergeHeard('', 'hola')).toBe('hola')
+    expect(mergeHeard('hola', 'hola qué tal')).toBe('hola qué tal')
+    expect(mergeHeard('hola qué tal', 'qué tal')).toBe('hola qué tal')
+    expect(mergeHeard('ayer fui', 'al mercado')).toBe('ayer fui al mercado')
+  })
+  it('records 16 kHz mono WAV', () => {
+    const w = wav(new Float32Array([0, 0.5, -0.5, 1]))
+    const v = new DataView(w.buffer)
+    expect(String.fromCharCode(...w.slice(0, 4))).toBe('RIFF')
+    expect(v.getUint32(24, true)).toBe(16000)
+    expect(w.length).toBe(44 + 8)
+    expect(v.getInt16(46, true)).toBe(16383)
+  })
+  it('tells speech from room noise', () => {
+    const v = new Voice()
+    for (let t = 0; t < 10; t++) expect(v.frame(0.003, t)).toBe(false)
+    expect(v.heard).toBe(false)
+    expect(v.frame(0.08, 100)).toBe(true)
+    expect(v.heard && v.lastSpeech === 100).toBe(true)
+  })
+})

@@ -1,7 +1,7 @@
 // The session: review, then the conversation, then the recap. Tap-to-talk with the big gold
 // mic (thumb reach), or hands-free: three big buttons and nothing to read.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { HINT_AFTER, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
+import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
 import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
@@ -37,12 +37,25 @@ function useClock(l: Live) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
+/** How far along the 15 minutes you are. */
+function SessionBar({ l, dark }: { l: Live; dark?: boolean }) {
+  useClock(l)
+  const done = l.phase === 'recap' || l.phase === 'done'
+  const pct = done ? 1 : Math.min(0.97, (Date.now() - l.startedAt) / TOTAL_MS)
+  const mins = Math.min(15, Math.floor((Date.now() - l.startedAt) / 60000))
+  return (
+    <div class={`sessbar${dark ? ' dark' : ''}`} role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={15} aria-valuenow={mins} aria-valuetext={`${mins} of 15 minutes`}>
+      <div class="track"><span style={{ width: `${Math.round(pct * 100)}%` }} /><i style={{ left: `${(REVIEW_MS / TOTAL_MS) * 100}%` }} /><i style={{ left: `${(WRAP_MS / TOTAL_MS) * 100}%` }} /></div>
+      <span class="num">{done ? 'Almost done' : `${mins} of 15 min`}</span>
+    </div>
+  )
+}
+
 const STATUS: Record<Live['status'], string> = {
   idle: '', waiting: 'Tap the mic and speak', listening: 'Listening… tap to send', thinking: 'Thinking…', speaking: 'Speaking… tap the mic to answer', paused: 'Paused',
 }
 
 function Screen({ l }: { l: Live }) {
-  const clock = useClock(l)
   const done = l.phase === 'done'
   const ended = l.phase === 'recap' || done
   return (
@@ -53,10 +66,10 @@ function Screen({ l }: { l: Live }) {
           {l.review.items.length > 0 && <span class={l.phase === 'review' ? 'on' : ''}>Review</span>}
           <span class={l.phase === 'talk' ? 'on' : ''}>Talk</span>
           <span class={ended ? 'on' : ''}>Recap</span>
-          <span class="timer num" aria-label="Time">{clock}</span>
         </div>
         {!ended && <button class="pill press" aria-label="Switch to hands-free" onClick={() => setHandsFree(true)}><Icon.car />Hands-free</button>}
       </header>
+      <SessionBar l={l} />
       {l.phase === 'review' ? <Review l={l} /> : ended ? <RecapView l={l} /> : <Chat l={l} />}
       {!ended && <Dock l={l} />}
     </div>
@@ -187,7 +200,7 @@ function Dock({ l }: { l: Live }) {
           <input class="field" value={text} placeholder="Type in Spanish…" aria-label="Type your answer" onInput={(e) => setText((e.target as HTMLInputElement).value)} enterKeyHint="send" autoComplete="off" autoCorrect="off" spellcheck={false} lang="es" />
           <button class="send press" type="submit" aria-label="Send" disabled={!text.trim() || l.status === 'thinking'}><Icon.send /></button>
         </form>
-      ) : <span class="status" role="status">{l.status === 'paused' && !l.error ? 'Paused' : STATUS[l.status]}</span>}
+      ) : <span class="status" role="status">{l.status === 'paused' && !l.error ? 'Paused' : l.status === 'listening' && l.interim === '…' ? 'Writing down what you said…' : STATUS[l.status]}</span>}
       <div class="dockrow">
         <button class="side press" aria-label={typing ? 'Speak instead' : 'Type instead'} onClick={() => { cancelListening(); setTyping(!typing) }}>{typing ? <Icon.mic /> : <Icon.keyboard />}{typing ? 'Speak' : 'Type'}</button>
         {l.status === 'paused' && !l.error
@@ -251,6 +264,7 @@ function HandsFree({ l }: { l: Live }) {
         <button class="press" onClick={() => setHandsFree(false)} aria-label="Use the screen"><Icon.back />Show screen</button>
         <span class="sr" role="status">{paused ? 'Paused' : l.status}</span>
       </div>
+      <SessionBar l={l} dark />
       <div class={`orb ${l.status}`} aria-hidden="true"><span>{icon}</span></div>
       {l.error?.mic && <p class="tcenter">The microphone is blocked. Tap “Screen” for help.</p>}
       {l.error && !l.error.mic && !l.error.retry && <p class="tcenter">{l.error.msg}</p>}

@@ -8,7 +8,9 @@ import { addUsage, setSettings, settings } from './data'
 import { MODEL, usd } from './cost'
 import { uid } from './store'
 import type { Usage } from './model'
-import { GeminiError, flashModels, geminiStream, isGeminiKey } from './gemini'
+import { GeminiError, flashModels, geminiStream, geminiTranscribe, isGeminiKey } from './gemini'
+import { makeEars } from './ears'
+import { useGeminiEars } from './speech'
 
 export const provider = (key = settings.get().apiKey): 'gemini' | 'claude' => (isGeminiKey(key) ? 'gemini' : 'claude')
 
@@ -174,3 +176,13 @@ export async function checkKey(key: string): Promise<string | undefined> {
     await c.models.retrieve(MODEL)
   } catch (e) { throw await toAiError(e) }
 }
+
+// ---- Ears: with a Gemini key, Gemini writes down what you say (Settings → Voice → Hearing).
+export const geminiHearing = () => provider() === 'gemini' && !!settings.get().apiKey && settings.get().hearing !== 'phone' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+
+const ears = makeEars(async (wavB64, lang) => {
+  try { return await geminiTranscribe(settings.get().apiKey!, wavB64, lang) } catch (e) { throw geminiError(e) }
+})
+/** Picks the ears from the settings; called at start and whenever the settings change. */
+export function updateEars() { useGeminiEars(geminiHearing() ? ears : null) }
+settings.subscribe(updateEars)

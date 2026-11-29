@@ -1,0 +1,96 @@
+// Gemini ears: records what you say (16 kHz WAV, on the phone), then Gemini writes down exactly
+// what you said, mistakes and French words included. Much better than the phone's recognizer
+// with a learner's accent, and free with a Gemini key. Your turn ends when you tap the mic
+// (tap-to-talk) or after a pause (hands-free).
+import { MicError, NO_SPEECH_MS, PAUSE_MS, type ListenOpts, type Listening } from './speech'
+
+const RATE = 16000
+const MAX_MS = 60000
+
+/** 16-bit mono WAV from Float32 samples. */
+export function wav(samples: Float32Array, rate = RATE): Uint8Array {
+  const buf = new ArrayBuffer(44 + samples.length * 2)
+  const v = new DataView(buf)
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }
+  str(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVE'); str(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, samples.length * 2, true)
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 0x7fff, true)
+  return new Uint8Array(buf)
+}
+
+export const toBase64 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s) }
+
+/** Speech or silence, from loudness, against the room's own background noise. */
+export class Voice {
+  floor = 0.004
+  heard = false
+  lastSpeech = 0
+  frame(rms: number, now: number) {
+    const speaking = rms > Math.max(0.012, this.floor * 3.2)
+    if (speaking) { this.heard = true; this.lastSpeech = now } else this.floor = this.floor * 0.95 + rms * 0.05
+    return speaking
+  }
+}
+
+export function makeEars(transcribe: (wavBase64: string, lang: string) => Promise<string>, onState?: (s: 'listening' | 'writing') => void) {
+  return (o: ListenOpts): Listening => {
+    let stopped = false, cancelled = false, settled = false
+    let resolve!: (s: string) => void, reject!: (e: unknown) => void
+    const result = new Promise<string>((ok, no) => { resolve = ok; reject = no })
+    const chunks: Float32Array[] = []
+    const voice = new Voice()
+    const t0 = Date.now()
+    let cleanup = () => {}
+    const end = async () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (cancelled || !voice.heard) { resolve(''); return }
+      const all = new Float32Array(chunks.reduce((a, c) => a + c.length, 0))
+      let off = 0
+      for (const c of chunks) { all.set(c, off); off += c.length }
+      onState?.('writing')
+      o.onInterim?.('…')
+      try { resolve((await transcribe(toBase64(wav(all)), o.lang)).trim()) } catch (e) { reject(e) }
+    }
+    ;(async () => {
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      } catch (e) {
+        settled = true
+        const name = (e as { name?: string })?.name
+        reject(new MicError(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'other', name === 'NotFoundError' ? 'No microphone found.' : 'The microphone is blocked for this app.'))
+        return
+      }
+      if (cancelled || settled) { stream.getTracks().forEach((t) => t.stop()); settled = true; resolve(''); return }
+      const ctx = new AudioContext({ sampleRate: RATE })
+      const src = ctx.createMediaStreamSource(stream)
+      const proc = ctx.createScriptProcessor(4096, 1, 1)
+      const mute = ctx.createGain(); mute.gain.value = 0
+      proc.onaudioprocess = (ev) => {
+        if (settled) return
+        const d = new Float32Array(ev.inputBuffer.getChannelData(0))
+        chunks.push(d)
+        let sum = 0
+        for (let i = 0; i < d.length; i++) sum += d[i] * d[i]
+        const now = Date.now()
+        if (voice.frame(Math.sqrt(sum / d.length), now)) o.onSpeech?.()
+        if (stopped) { void end(); return }
+        const pausedLongEnough = !o.untilStopped && voice.heard && now - voice.lastSpeech > PAUSE_MS
+        const nobody = !o.untilStopped && !voice.heard && now - t0 > NO_SPEECH_MS
+        if (pausedLongEnough || nobody || now - t0 > MAX_MS) void end()
+      }
+      src.connect(proc); proc.connect(mute); mute.connect(ctx.destination)
+      onState?.('listening')
+      o.onInterim?.('')
+      cleanup = () => { proc.onaudioprocess = null; try { src.disconnect(); proc.disconnect() } catch { /* gone */ } stream.getTracks().forEach((t) => t.stop()); void ctx.close() }
+    })()
+    return {
+      result,
+      stop() { stopped = true; setTimeout(() => void end(), 400) },
+      cancel() { cancelled = true; void end() },
+    }
+  }
+}

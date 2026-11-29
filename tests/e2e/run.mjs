@@ -22,11 +22,12 @@ async function test(name, fn) {
 const expect = (ok, msg) => { if (!ok) throw new Error(msg) }
 
 const srv = await serve()
-const browser = await chromium.launch()
+// A fake microphone (a test tone) for the Gemini ears.
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const PIXEL = devices['Pixel 7']
 
 async function page(opts = {}) {
-  const ctx = await browser.newContext({ ...PIXEL, serviceWorkers: 'block', ...opts })
+  const ctx = await browser.newContext({ ...PIXEL, serviceWorkers: 'block', permissions: ['microphone'], ...opts })
   await ctx.addInitScript(FAKES)
   const p = await ctx.newPage()
   p.errors = []
@@ -56,6 +57,17 @@ async function speakTurn(p, t) {
   await p.getByRole('button', { name: 'Stop and send' }).waitFor()
   await say(p, t)
   await p.waitForTimeout(150)
+  await p.getByRole('button', { name: 'Stop and send' }).click()
+}
+/** Gemini ears: tap the mic, speak (the fake mic plays a tone), tap again; Gemini "hears" `t`. */
+async function geminiTurn(p, t) {
+  const mic = p.getByRole('button', { name: 'Speak', exact: true })
+  await mic.waitFor()
+  await p.waitForFunction(() => !document.querySelector('.mic').disabled)
+  ;(p.heard ??= []).push(t)
+  await mic.click()
+  await p.getByRole('button', { name: 'Stop and send' }).waitFor()
+  await p.waitForTimeout(900)
   await p.getByRole('button', { name: 'Stop and send' }).click()
 }
 const waitSpoken = (p, re) => p.waitForFunction((src) => window.__spoken.some((s) => new RegExp(src).test(s.text)), re.source, { timeout: 8000 })
@@ -268,12 +280,18 @@ await test('Gemini key: free tier, a whole session, recap, $0', async () => {
   await p.getByRole('button', { name: 'Start today’s session' }).click()
   await p.getByRole('button', { name: 'Skip to the conversation' }).click()
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
-  await speakTurn(p, 'Ayer yo va al mercado')
+  // Gemini ears: it records you, then Gemini writes down exactly what you said.
+  await geminiTurn(p, 'Ayer yo va al mercado')
   await p.getByText('Ayer fui al mercado', { exact: true }).waitFor()
-  await speakTurn(p, 'terminar')
+  expect(p.heardAudio === 1, 'one recording written down by Gemini')
+  const hearReq = p.calls.find((c) => c.gemini && c.body?.contents?.[0]?.parts?.some((x) => x.inlineData))
+  expect(/Keep their grammar mistakes/i.test(hearReq.body.contents[0].parts[0].text) && hearReq.body.contents[0].parts[1].inlineData.mimeType === 'audio/wav', 'exact transcription asked, WAV sent')
+  await geminiTurn(p, 'terminar')
   await p.getByText('Your top 3 fixes').waitFor()
   await p.getByRole('button', { name: 'Done' }).waitFor({ timeout: 10000 })
   const turns = p.calls.filter((c) => c.gemini && /streamGenerateContent/.test(c.path))
+  // Session progress bar.
+  expect(await p.locator('.sessbar').count() === 1, 'progress bar shown')
   expect(turns.length === 3 && !p.calls.some((c) => c.path === '/v1/messages'), 'all turns went to Gemini')
   const last = turns[1].body
   expect(/ROSA/.test(last.systemInstruction.parts[0].text) && last.contents[0].role === 'user' && last.contents[1].role === 'model', 'Gemini shape')

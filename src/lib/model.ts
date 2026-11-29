@@ -27,6 +27,8 @@ export interface Settings {
   voiceMx?: string
   voiceCo?: string
   voiceEn?: string
+  /** Who writes down what you say: Gemini (records you; best with an accent) or the phone. */
+  hearing?: 'gemini' | 'phone'
   /** Daily reminders start time ("08:30"); later ones follow (lib/reminders.ts). */
   reminderStart: string
   /** The start time the Google Calendar reminders were made for. */

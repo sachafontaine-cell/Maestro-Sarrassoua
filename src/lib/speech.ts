@@ -165,12 +165,32 @@ export interface Listening {
   cancel(): void
 }
 
-export function listen(o: ListenOpts): Listening {
+/**
+ * Joins recognition results. Chrome on Android repeats what it already said in later results
+ * ("hola" → "hola que tal"), so a result that starts with the text so far replaces it.
+ */
+export function mergeHeard(prev: string, next: string): string {
+  const a = prev.trim(), b = next.trim()
+  if (!a) return b
+  if (!b) return a
+  const na = a.toLowerCase(), nb = b.toLowerCase()
+  if (nb.startsWith(na)) return b
+  if (na.endsWith(nb) || na.includes(nb)) return a
+  return `${a} ${b}`
+}
+
+/** How long a pause ends your turn in hands-free mode, and how long it waits for you to start. */
+export const PAUSE_MS = 1700
+export const NO_SPEECH_MS = 9000
+
+/** Listens with the phone's own recognizer (Google, in Chrome), without gaps between pauses. */
+export function phoneListen(o: ListenOpts): Listening {
   const Ctor = RecCtor()
   if (!Ctor) {
     const err = new MicError('unsupported', 'Speech recognition isn’t available in this browser. Use Chrome, or type your answer.')
     return { result: Promise.reject(err), stop() {}, cancel() {} }
   }
+  let done = '' // from recognizers that already ended (Android stops after a long silence)
   let finals = ''
   let interim = ''
   let stopped = false
@@ -179,52 +199,72 @@ export function listen(o: ListenOpts): Listening {
   let resolve!: (s: string) => void, reject!: (e: unknown) => void
   const result = new Promise<string>((ok, no) => { resolve = ok; reject = no })
   let settled = false
-  const finish = () => { if (settled) return; settled = true; resolve(cancelled ? '' : (finals + ' ' + interim).replace(/\s+/g, ' ').trim()) }
+  const text = () => mergeHeard(mergeHeard(done, finals), interim).replace(/\s+/g, ' ').trim()
+  const finish = () => { if (settled) return; settled = true; clearInterval(watch); resolve(cancelled ? '' : text()) }
   let restarts = 0
+  const t0 = Date.now()
+  let lastHeard = 0
 
   const start = () => {
     const r = new Ctor()
     rec = r
+    finals = ''; interim = ''
     r.lang = o.lang
-    r.continuous = false // Chrome on Android repeats words in continuous mode: restart instead.
+    // Continuous: it keeps listening through your pauses, so no word falls into a restart gap.
+    r.continuous = true
     r.interimResults = true
     r.maxAlternatives = 1
     r.onspeechstart = () => o.onSpeech?.()
     r.onresult = (e) => {
       let fin = '', mid = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i]
-        if (res.isFinal) fin += res[0].transcript; else mid += res[0].transcript
+        if (res.isFinal) fin = mergeHeard(fin, res[0].transcript); else mid = mergeHeard(mid, res[0].transcript)
       }
-      if (fin) { finals = (finals + ' ' + fin).trim(); interim = '' } else interim = mid
-      if (fin || mid) o.onSpeech?.()
-      o.onInterim?.((finals + ' ' + interim).trim())
+      finals = fin; interim = mid
+      if (fin || mid) { lastHeard = Date.now(); o.onSpeech?.() }
+      o.onInterim?.(text())
     }
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        settled = true
+        settled = true; clearInterval(watch)
         reject(new MicError('denied', 'The microphone is blocked for this app.'))
       } else if (e.error === 'network') {
-        settled = true
+        settled = true; clearInterval(watch)
         reject(new MicError('network', 'Speech recognition needs the internet. Check the connection.'))
       } else if (e.error === 'audio-capture') {
-        settled = true
+        settled = true; clearInterval(watch)
         reject(new MicError('other', 'No microphone found.'))
       }
       // "no-speech" and "aborted" just end; onend decides.
     }
     r.onend = () => {
       if (settled) return
-      interim && (finals = (finals + ' ' + interim).trim(), interim = '')
-      if (o.untilStopped && !stopped && !cancelled && restarts < 40) { restarts++; try { start() } catch { finish() } return }
+      done = mergeHeard(done, mergeHeard(finals, interim)); finals = ''; interim = ''
+      const handsFreeWaiting = !o.untilStopped && Date.now() - t0 < NO_SPEECH_MS && !lastHeard
+      if ((o.untilStopped || handsFreeWaiting) && !stopped && !cancelled && restarts < 40) { restarts++; try { start() } catch { finish() } return }
       finish()
     }
     try { r.start() } catch { finish() }
   }
+  // Hands-free: your turn ends after a pause, not at the first breath.
+  const watch = setInterval(() => {
+    if (o.untilStopped || settled) return
+    const now = Date.now()
+    if ((lastHeard && now - lastHeard > PAUSE_MS) || (!lastHeard && now - t0 > NO_SPEECH_MS)) { stopped = true; try { rec?.stop() } catch { finish() } setTimeout(finish, 1200) }
+  }, 250)
   start()
   return {
     result,
     stop() { stopped = true; try { rec?.stop() } catch { finish() } setTimeout(finish, 1200) },
     cancel() { cancelled = true; stopped = true; try { rec?.abort() } catch { /* gone */ } finish() },
   }
+}
+
+/** Which ears: Gemini (records you, then writes down exactly what you said) or the phone's. */
+let geminiEars: ((o: ListenOpts) => Listening) | null = null
+export function useGeminiEars(fn: ((o: ListenOpts) => Listening) | null) { geminiEars = fn }
+
+export function listen(o: ListenOpts): Listening {
+  return geminiEars ? geminiEars(o) : phoneListen(o)
 }

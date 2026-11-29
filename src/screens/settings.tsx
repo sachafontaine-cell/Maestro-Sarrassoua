@@ -14,7 +14,7 @@ import { money, totals, MODEL } from '../lib/cost'
 import { live } from '../lib/session'
 import { backupName, makeBackup, readBackup, restoreBackup } from '../lib/backup'
 import { checkForUpdate, updateNow } from '../lib/update'
-import { Fleur, Icon, Spinner, Switch } from '../ui'
+import { Fleur, Icon, Seg, Spinner, Switch } from '../ui'
 
 const AI_STUDIO = 'https://aistudio.google.com/apikey'
 const CONSOLE = 'https://console.anthropic.com/settings/keys'
@@ -120,6 +120,10 @@ function VoiceSection() {
           </div>
         </div>
         <button class="setrow press" onClick={test}><Icon.speaker /><span class="grow">Hear the voice</span></button>
+        <div class="setrow" style={{ flexWrap: 'wrap' }}>
+          <span class="grow"><b>Hearing you</b><br /><span class="muted">{provider() === 'gemini' ? 'Gemini records you and writes down exactly what you said, accent and mistakes included. The phone’s own recognizer shows words live but misses more.' : 'Needs a Gemini key: with Claude, the phone’s recognizer is used.'}</span></span>
+          {provider() === 'gemini' && <Seg label="Hearing you" value={s.hearing ?? 'gemini'} onChange={(v) => setSettings({ hearing: v })} options={[['gemini', 'Gemini'], ['phone', 'Phone']]} />}
+        </div>
         <div class="setrow">
           <span class="grow"><b>Hands-free by default</b><br /><span class="muted">Listens by itself after the tutor speaks; big buttons, nothing to read. For driving and walks.</span></span>
           <Switch on={s.handsFreeDefault} label="Hands-free by default" onChange={(v) => setSettings({ handsFreeDefault: v })} />

@@ -35,9 +35,9 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 
 ## What's in version 1.0
 - **Home**: one big *Start today's session* button, today's scenario (picked for your weakest areas), the streak. *Start hands-free* is right under it.
-- **Session** (about 16 min):
+- **Session** (15 minutes in all, with a progress bar):
   1. **Spaced review (2 min)**: "How do you say…?" spoken; you answer out loud; graded on the phone. Items come back after 1 day, 3 days, 1 week, 2 weeks, 1 month; a miss starts over.
-  2. **Role-play (12–15 min)** with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
+  2. **Role-play** (until about minute 14; it wraps up from 12½) with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
   3. **Recap (1 min)**: your top 3 fixes, written and read aloud, added to the review.
 - **Tap a word** in the tutor's line to see what it means: verbs show their infinitive, tense and person ("compró · you bought · comprar · past · usted"). Dotted words are explained instantly; any other word is looked up. Words you tap join your review list. The tutor also keeps to the present, ir a + infinitive and the simple past at your level.
 - **Tap-to-talk**: tap the gold mic, speak (pauses are fine), tap again to send. Tap it while the tutor talks to interrupt. Tap a tutor bubble to hear it again.
@@ -76,7 +76,8 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 | Stage 2 rule: A2 + 8 sessions + ≤0.35 big mistakes per turn | "When the app judges I'm ready" | `UNLOCK` in `src/lib/plan.ts` |
 | Starting level A1+, first review items from your placement weak spots | From your placement test | `defaultProfile` in `src/lib/model.ts`, `SEEDS` in `src/lib/srs.ts` |
 | Answers graded on the phone (fuzzy match), not by the AI | Instant and free | `src/lib/grade.ts` |
-| Review ~2 min, role-play wraps up at 12 min, ends by 15.5 min | Your 15–20 min a day | `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
+| 15 minutes in all: review up to 2, wrap-up from 12½, conversation ends by 14, then the recap | Your 15–20 min a day | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
+| Gemini writes down what you say (records you, then transcribes exactly, mistakes and French words included) | The phone's recognizer missed words with an accent | Settings → Voice → Hearing you → Phone. Code: `src/lib/ears.ts`, `geminiTranscribe` in `gemini.ts` |
 | Each choice lives in one place (this table) | So any one can be walked back alone | Edit that one place; later changes come as one commit each (`git revert <commit>`) |
 
 ## How it stays fast

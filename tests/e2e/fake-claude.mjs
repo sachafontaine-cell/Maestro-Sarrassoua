@@ -66,6 +66,14 @@ export async function fakeClaude(page, opts = {}) {
     const url = new URL(req.url())
     calls.push({ path: url.pathname, headers: req.headers(), body: req.postDataJSON?.() ?? null, gemini: true })
     if (req.headers()['x-goog-api-key'] === 'AIzaBADBADBADBADBADBADBADBAD') return route.fulfill({ status: 400, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: 400, message: 'API key not valid. Please pass a valid API key.' } }) })
+    // Gemini ears: a recording to write down → the next queued phrase.
+    if (/:generateContent$/.test(url.pathname)) {
+      const b = req.postDataJSON()
+      if (b.contents?.[0]?.parts?.some((x) => x.inlineData)) {
+        page.heardAudio = (page.heardAudio ?? 0) + 1
+        return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: (page.heard ?? []).shift() ?? '' }] } }] }) })
+      }
+    }
     if (url.pathname === '/v1beta/models') return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-3.0-flash', supportedGenerationMethods: ['generateContent'] }] }) })
     const b = req.postDataJSON()
     const body = {

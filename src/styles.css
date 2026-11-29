@@ -275,3 +275,13 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .bubble.tutor .gloss { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; padding: 6px 10px; margin-top: 2px; border-radius: 10px; background: var(--tile); }
 .bubble.tutor .gloss .spinner { width: 14px; height: 14px; }
 .bubble.tutor button.play { align-self: flex-start; min-height: 32px; }
+
+/* Session progress: 15 minutes, with marks where the review ends and the wrap-up starts */
+.sessbar { display: flex; align-items: center; gap: 10px; padding: 6px 16px 8px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted); }
+.sessbar .track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.sessbar .track span { display: block; height: 100%; background: var(--gold); border-radius: 4px; transition: width 1s linear; }
+.sessbar .track i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bg); }
+.sessbar .num { white-space: nowrap; min-width: 82px; text-align: right; }
+.sessbar.dark { background: transparent; border: 0; padding: 0 2px; color: rgba(247, 243, 234, .75); }
+.sessbar.dark .track { background: rgba(247, 243, 234, .15); }
+.sessbar.dark .track i { background: var(--hf-bg); }
