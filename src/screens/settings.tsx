@@ -151,11 +151,11 @@ function ReminderSection() {
         {rungs.map((r) => <div class="setrow"><span class="setval num" style={{ minWidth: '78px', maxWidth: 'none' }}>{fmt12(r.at)}</span><span class="grow">{r.title.replace('Hablemos · ', '')}</span></div>)}
       </div>
       {synced ? (
-        <p class="setnote">✓ These are in your Google Calendar, with an alert at each time. Already practised? Just dismiss them.</p>
+        <p class="setnote">✓ These are in your own “Hablemos” Google Calendar, kept hidden so your calendar stays clear (Calendar app: ☰ → untick Hablemos). An alert comes at each time. Already practised? Just dismiss it.</p>
       ) : (
         <div class="card card-pad stack">
           <p><b>Update your Google Calendar</b></p>
-          <p class="muted">1. In Google Calendar, delete the old “Hablemos ·” reminders (each: ⋮ → Delete → All events). 2. Add each new one below and set its notification to <b>At time of event</b>.</p>
+          <p class="muted">1. In Google Calendar, show the hidden “Hablemos” calendar and delete its 4 reminders (each: ⋮ → Delete → All events). 2. Add each new one below: choose the <b>Hablemos</b> calendar and the notification <b>At time of event</b>. 3. Hide the Hablemos calendar again.</p>
           {rungs.map((r) => <a class="btn btn-quiet btn-sm press" href={calendarLink(r, app)} target="_blank" rel="noopener">Add {fmt12(r.at)}<Icon.out /></a>)}
           <button class="btn btn-primary btn-sm press" onClick={() => setSettings({ reminderCalendar: s.reminderStart })}>Done: all 4 are in my calendar</button>
         </div>
