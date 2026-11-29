@@ -432,23 +432,14 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.context().close()
 })
 
-await test('reminders: set in Settings; Home gets more urgent through the day until practised', async () => {
+await test('Home nudge: more urgent through the day until practised (reminders are in Google Calendar, not in the app)', async () => {
   const p = await page()
   await p.clock.setFixedTime(new Date(2026, 10, 30, 19, 0))
   await addKey(p)
-  await p.getByText(/in your own “Hablemos” Google Calendar/).waitFor()
-  await p.getByText('6:30 p.m.').waitFor()
-  await p.getByLabel('First reminder time').fill('07:00')
-  await p.getByLabel('First reminder time').dispatchEvent('change')
-  await p.getByText('Update your Google Calendar').waitFor()
-  const href = await p.getByRole('link', { name: /Add 7:00 a\.m\./ }).getAttribute('href')
-  expect(/calendar\.google\.com/.test(href) && /FREQ%3DDAILY/.test(href), 'calendar link')
-  await p.getByRole('button', { name: 'Done: all 4 are in my calendar' }).click()
-  await p.getByText(/in your own “Hablemos” Google Calendar/).waitFor()
+  expect(!(await text(p)).includes('Daily reminders'), 'no reminder section in Settings')
   await p.waitForTimeout(300)
   await p.goto(BASE)
-  await p.getByText('Keep your streak: 15 minutes today.').waitFor() // 7:00 start: at 7 p.m. it's the streak nudge (last call 7:30 p.m.)
-  await shot(p, 'b-nudge')
+  await p.getByText('Keep your streak: 15 minutes today.').waitFor() // 8:30 ladder: 6:30 p.m. nudge at 7 p.m.
   await p.context().close()
 })
 
