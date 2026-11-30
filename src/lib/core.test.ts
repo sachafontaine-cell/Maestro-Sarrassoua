@@ -305,3 +305,20 @@ describe('hearing', () => {
     expect(v.heard && v.lastSpeech === 100).toBe(true)
   })
 })
+
+describe('gentle challenge', () => {
+  it('accepts close-enough answers and most key words', () => {
+    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], false)).not.toBe('right')
+    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], true)).toBe('right')
+    expect(grade('nager', 'nadar', [], true)).not.toBe('right')
+  })
+  it('tells the tutor to speak at the learner’s level, unless Standard', () => {
+    const base = { stage: 1 as const, scenarioId: 'tasks', region: 'bogota' as const, level: 2, weak: ['verb' as const], recurring: [], words: [], handsFree: false, minutes: 10 }
+    const g = sessionBlock(base)
+    expect(g).toContain('CHALLENGE: GENTLE')
+    expect(g).toContain('level estimate: A1+') // speaks a notch below A2
+    const s = sessionBlock({ ...base, challenge: 'standard' })
+    expect(s).not.toContain('CHALLENGE: GENTLE')
+    expect(s).toContain('level estimate: A2')
+  })
+})

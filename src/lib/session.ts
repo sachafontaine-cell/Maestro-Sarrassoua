@@ -385,7 +385,7 @@ async function reviewLoop(g: number) {
       break
     }
     const dont = /^(no se|no lo se|paso|skip|i don ?t know|ni idea)$/.test(norm(heard))
-    const gr: Grade = dont ? 'wrong' : grade(heard, it.card.answer, it.card.alts)
+    const gr: Grade = dont ? 'wrong' : grade(heard, it.card.answer, it.card.alts, profile.get().challenge !== 'standard')
     const ok = gr !== 'wrong'
     saveCards([reviewCard(it.card, ok, heard, Date.now())])
     const items = live.get()!.review.items.map((x, i) => (i === live.get()!.review.index ? { ...x, heard, grade: gr } : x))
@@ -432,7 +432,7 @@ async function talkLoop(g: number) {
   const now = Date.now()
   const weak = rankWeak(weakness(mistakes.get(), Object.values(sessions.get()), now, priorFrom(profile.get())))
   const words = Object.values(cards.get()).filter((c) => c.step <= 2).sort((a, b) => b.created - a.created).slice(0, 4)
-  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
+  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, challenge: profile.get().challenge ?? 'gentle', minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
   patch({ talkAt: Date.now() })
   if (!history.length && l.handsFree && !hfHint) { hfHint = true; await speak([en(HF_HINT)], g) }
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)

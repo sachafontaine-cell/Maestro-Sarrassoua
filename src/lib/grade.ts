@@ -33,7 +33,8 @@ const optional = new Set(['por', 'favor', 'usted', 'yo', 'el', 'la', 'los', 'las
 
 export type Grade = 'right' | 'close' | 'wrong'
 
-export function grade(heard: string, answer: string, alts: string[] = []): Grade {
+/** Gentle (the default) accepts a little more: close enough counts, most key words are enough. */
+export function grade(heard: string, answer: string, alts: string[] = [], gentle = false): Grade {
   const h = norm(heard)
   if (!h) return 'wrong'
   let best = 0
@@ -41,10 +42,11 @@ export function grade(heard: string, answer: string, alts: string[] = []): Grade
     const s = similarity(h, a)
     // Saying the answer inside a longer sentence also counts ("la palabra es nadar").
     const words = norm(a).split(' ').filter((w) => !optional.has(w))
-    const all = words.length > 0 && words.every((w) => h.split(' ').some((x) => x === w || (w.length > 4 && distance(x, w) <= 1)))
+    const found = words.filter((w) => h.split(' ').some((x) => x === w || (w.length > 4 && distance(x, w) <= 1))).length
+    const all = words.length > 0 && found >= (gentle ? Math.ceil(words.length * 0.8) : words.length)
     best = Math.max(best, all ? Math.max(s, 0.86) : s)
   }
-  return best >= 0.85 ? 'right' : best >= 0.65 ? 'close' : 'wrong'
+  return gentle ? (best >= 0.78 ? 'right' : best >= 0.55 ? 'close' : 'wrong') : best >= 0.85 ? 'right' : best >= 0.65 ? 'close' : 'wrong'
 }
 
 export const wordCount = (s: string) => norm(s).split(' ').filter(Boolean).length

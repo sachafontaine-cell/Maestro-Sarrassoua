@@ -142,6 +142,7 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   expect(first.system.length === 2 && first.system.every((b) => b.cache_control?.type === 'ephemeral'), 'both system blocks cached')
   expect(first.cache_control?.type === 'ephemeral', 'conversation tail cached')
   expect(first.system[1].text.includes('ROSA') && first.system[1].text.includes('usted'), 'Rosa, usted')
+  expect(first.system[1].text.includes('CHALLENGE: GENTLE'), 'gentle by default')
   expect(first.stream === true, 'streamed')
   // A big mistake: the written correction appears under what I said.
   await speakTurn(p, 'Ayer yo va al mercado')
@@ -464,6 +465,8 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.waitForTimeout(300)
   await p.goto(BASE + '#/progress')
   await p.getByText(/Stage 2 unlocks when you/).waitFor()
+  await p.getByRole('button', { name: 'Standard' }).click() // challenge: one place, Progress
+  await p.getByText('Slightly above your level.').waitFor()
   await p.getByRole('button', { name: 'Stage 2 · Catalina' }).click()
   await p.getByRole('button', { name: 'Home' }).click()
   await p.getByText('Catalina · Medellín').waitFor()
@@ -476,6 +479,7 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.getByText(/Phone call: listen first/).waitFor() // no words on screen for the call
   const sys = posts(p)[0].body.system[1].text
   expect(sys.includes('CATALINA') && sys.includes('Medellín') && sys.includes('PHONE CALL'), 'Catalina from Medellín, on the phone')
+  expect(!sys.includes('CHALLENGE: GENTLE'), 'standard challenge as chosen')
   await shot(p, '8-stage2-phone')
   await p.context().close()
 })

@@ -62,6 +62,8 @@ export interface Profile {
   today?: { date: string; stage: StageId; scenario: string }
   seeded: boolean
   placementDraft?: PlacementDraft
+  /** How hard the sessions are. Gentle (the default): you pass by trying and thinking. */
+  challenge?: 'gentle' | 'standard'
 }
 
 export const defaultProfile = (): Profile => ({ level: 1.5, stage: 1, stage2Unlocked: false, unlockSeen: false, placements: [], seeded: false })
