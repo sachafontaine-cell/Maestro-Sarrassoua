@@ -56,7 +56,7 @@ export function Progress() {
           <div class="bar" role="progressbar" aria-valuenow={Math.round(lv.pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progress to ${lv.next}`}><span style={{ width: `${Math.max(4, lv.pct * 100)}%` }} /></div>
           {last && <p class="muted">Placement test {fmtDate(last.at)}: {last.label}. {last.summary}</p>}
           <div><b>Challenge</b> <span class="muted small">· {CHALLENGE_INFO[challengeOf(p.challenge)].blurb}</span></div>
-          <div class="seg five" role="group" aria-label="Challenge">{CHALLENGES.map((c) => <button class={challengeOf(p.challenge) === c ? 'on press' : 'press'} aria-pressed={challengeOf(p.challenge) === c} onClick={() => setProfile({ challenge: c })}>{CHALLENGE_INFO[c].label}</button>)}</div>
+          <div class="seg" role="group" aria-label="Challenge">{CHALLENGES.map((c) => <button class={challengeOf(p.challenge) === c ? 'on press' : 'press'} aria-pressed={challengeOf(p.challenge) === c} onClick={() => setProfile({ challenge: c })}>{CHALLENGE_INFO[c].label}</button>)}</div>
           <button class="btn btn-quiet btn-sm press" onClick={() => { openTest(); go('placement') }}>{p.placementDraft ? 'Continue the placement test' : last ? 'Retake the placement test' : 'Take the placement test'} (3 short parts)</button>
         </div>
         <span class="label">Stage</span>

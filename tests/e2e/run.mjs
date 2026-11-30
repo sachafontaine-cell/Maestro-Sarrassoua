@@ -142,7 +142,7 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   expect(first.system.length === 2 && first.system.every((b) => b.cache_control?.type === 'ephemeral'), 'both system blocks cached')
   expect(first.cache_control?.type === 'ephemeral', 'conversation tail cached')
   expect(first.system[1].text.includes('ROSA') && first.system[1].text.includes('usted'), 'Rosa, usted')
-  expect(first.system[1].text.includes('CHALLENGE: MILD'), 'mild by default')
+  expect(first.system[1].text.includes('CHALLENGE: EASY'), 'easy by default')
   expect(first.stream === true, 'streamed')
   // A big mistake: the written correction appears under what I said.
   await speakTurn(p, 'Ayer yo va al mercado')

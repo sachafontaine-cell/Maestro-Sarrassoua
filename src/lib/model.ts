@@ -62,7 +62,7 @@ export interface Profile {
   today?: { date: string; stage: StageId; scenario: string }
   seeded: boolean
   placementDraft?: PlacementDraft
-  /** How hard the sessions are (lib/challenge.ts): gentle, mild (default), medium, hard, crazy. */
+  /** How hard the sessions are (lib/challenge.ts): easy (default), medium, hard. */
   challenge?: string
 }
 

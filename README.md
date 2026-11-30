@@ -54,7 +54,7 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 | Speaking speed | Settings → Voice ("más despacio" / "más rápido" change the same setting) |
 | Hands-free by default | Settings → Voice (the session's car button switches only the current session) |
 | Voices, Catalina's region | Settings → Accents |
-| Stage 1 / Stage 2, challenge (Gentle … Crazy), placement test | Progress → Level and Stage (Home's unlock banner leads there) |
+| Stage 1 / Stage 2, challenge (Easy / Medium / Hard), placement test | Progress → Level and Stage (Home's unlock banner leads there) |
 | Today's scenario | Home → Change |
 | Backup | Settings → Backup |
 
@@ -75,7 +75,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 | Rosa (Mexico City), Catalina (Bogotá by default) | Personas for the two stages | `src/lib/prompts.ts`, `src/lib/curriculum.ts` |
 | Stage 2 rule: A2 + 8 sessions + ≤0.35 big mistakes per turn | "When the app judges I'm ready" | `UNLOCK` in `src/lib/plan.ts` |
 | Starting level A1+, first review items from your placement weak spots | From your placement test | `defaultProfile` in `src/lib/model.ts`, `SEEDS` in `src/lib/srs.ts` |
-| Challenge, 5 levels: Gentle, **Mild** (default: at your level or a hair above, a new word every turn reused right away), Medium, Hard, Crazy | You asked for “about 5% harder than Gentle” | Progress → Level → Challenge. Code: `src/lib/challenge.ts` |
+| Challenge: **Easy** (default: at your level or a hair above, a new word every turn reused right away), Medium, Hard | Easy enough to succeed by trying and thinking | Progress → Level → Challenge. Code: `src/lib/challenge.ts` |
 | Corrections and missed review answers stay on screen until “Got it” / “Next” (screen mode) | Time to absorb them | `waitAck` in `src/lib/session.ts` |
 | Answers graded on the phone (fuzzy match), not by the AI | Instant and free | `src/lib/grade.ts` |
 | 15 minutes in all: review up to 2, wrap-up from 12½, conversation ends by 14, then the recap | Your 15–20 min a day | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |

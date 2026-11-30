@@ -313,21 +313,21 @@ describe('challenge levels', () => {
     expect(grade('voy a limpiar la cosina mañana', 'Voy a limpiar la cocina mañana.', [], 'strict')).toBe('right')
     expect(grade('nager', 'nadar', [], 'lenient')).not.toBe('right')
   })
-  it('tells the tutor how to speak at each level; Mild by default', () => {
+  it('tells the tutor how to speak at each level; Easy by default', () => {
     const base = { stage: 1 as const, scenarioId: 'tasks', region: 'bogota' as const, level: 2, weak: ['verb' as const], recurring: [], words: [], handsFree: false, minutes: 10 }
-    const mild = sessionBlock(base)
-    expect(mild).toContain('CHALLENGE: MILD')
-    expect(mild).toContain('ONE new useful word or expression EVERY turn')
-    expect(mild).toContain('level estimate: A2')
-    expect(sessionBlock({ ...base, challenge: 'gentle' })).toContain('level estimate: A1+')
+    const easy = sessionBlock(base)
+    expect(easy).toContain('CHALLENGE: EASY')
+    expect(easy).toContain('ONE new useful word or expression EVERY turn')
+    expect(easy).toContain('level estimate: A2')
     expect(sessionBlock({ ...base, challenge: 'medium' })).not.toContain('CHALLENGE:')
     expect(sessionBlock({ ...base, challenge: 'hard' })).toContain('level estimate: A2+')
-    expect(sessionBlock({ ...base, challenge: 'crazy' })).toContain('CHALLENGE: CRAZY')
   })
   it('reads old saved values', () => {
     expect(challengeOf('standard')).toBe('medium')
-    expect(challengeOf(undefined)).toBe('mild')
-    expect(challengeOf('hard')).toBe('hard')
+    expect(challengeOf('gentle')).toBe('easy')
+    expect(challengeOf('mild')).toBe('easy')
+    expect(challengeOf('crazy')).toBe('hard')
+    expect(challengeOf(undefined)).toBe('easy')
   })
 })
 
