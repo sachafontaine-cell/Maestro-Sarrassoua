@@ -3,6 +3,7 @@
 import { REGIONS, scenario as getScenario, STAGES } from './curriculum'
 import { TYPE_LABEL, type Card, type Mistake, type MistakeType, type RegionId, type StageId } from './model'
 import { levelLabel } from './plan'
+import { CHALLENGE_INFO, CHALLENGE_RULES, challengeOf, type Challenge } from './challenge'
 
 export const TUTOR = `You are a Spanish conversation partner inside "Hablemos", a voice-first practice app. You play a character in a realistic everyday scene with one learner. Everything you write between <say> tags is read aloud by the phone's text-to-speech voice, and the learner answers by speaking (their words reach you through speech recognition, so ignore missing punctuation and accents, and assume homophones were said correctly).
 
@@ -62,19 +63,8 @@ export interface SessionInfo {
   words: Card[]
   handsFree: boolean
   minutes: number
-  challenge?: 'gentle' | 'standard'
+  challenge?: Challenge
 }
-
-/** Gentle: about 15% easier than the general rules, so trying and thinking is enough to succeed. */
-export const GENTLE = `CHALLENGE: GENTLE. The learner wants to succeed by trying and thinking; progress may be slower, and that's fine. Where these rules differ from the general ones above, these win:
-- Speak AT their level, not above it: everyday words (A1, A2 only when the scene needs it), sentences of 4 to 10 words, one simple question per turn.
-- Tenses: the present and ir a + infinitive. The simple past only when the scene asks about the past, with the most common verbs (fui, hice, comí, compré, vi). Nothing else.
-- Make every question easy to start: either/or ("¿La cocina o el baño?"), yes/no plus a short follow-up, or a ready-made start ("Puede decir: Primero, limpie…"). Reuse words you or they just said.
-- New words: at most one every three turns, and use it again right away.
-- Corrections: recast almost everything. Ask them to fix it themselves at most once every three turns, only for the scene's main target structure, and give the answer right after one try.
-- Mark a mistake "big" only when it changes the meaning or repeats one of their recurring mistakes.
-- Praise real effort, specifically ("¡Muy bien, «fui» está perfecto!").
-- If they struggle twice in a row, make the next question an either/or with words they already used.`
 
 export function sessionBlock(s: SessionInfo): string {
   const sc = getScenario(s.scenarioId)
@@ -93,9 +83,9 @@ Scene: ${sc.title}. ${sc.brief}
 The learner's goal: ${sc.goal}
 Target structures and words: ${sc.targets}${sc.phone ? '\nThis is a PHONE CALL: start with "¿Aló?", speak at natural phone speed with natural fillers, and give details (times, places, names) the learner must confirm.' : ''}
 
-Learner's current level estimate: ${levelLabel(s.challenge === 'standard' ? s.level : Math.max(1, s.level - 0.25))}.${s.challenge === 'standard' ? '' : `
+Learner's current level estimate: ${levelLabel(Math.max(1, s.level + CHALLENGE_INFO[challengeOf(s.challenge)].offset))}.${CHALLENGE_RULES[challengeOf(s.challenge)] ? `
 
-${GENTLE}`}
+${CHALLENGE_RULES[challengeOf(s.challenge)]}` : ''}
 Weakest areas right now, most important first: ${s.weak.slice(0, 3).map((t) => TYPE_LABEL[t]).join(', ')}. Give them extra practice in this scene.
 Recurring mistakes to watch for (prompt self-repair if they come back):
 ${recurring}

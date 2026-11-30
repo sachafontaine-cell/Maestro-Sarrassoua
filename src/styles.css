@@ -285,3 +285,13 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .sessbar.dark { background: transparent; border: 0; padding: 0 2px; color: rgba(247, 243, 234, .75); }
 .sessbar.dark .track { background: rgba(247, 243, 234, .15); }
 .sessbar.dark .track i { background: var(--hf-bg); }
+
+/* Five challenge levels in one row */
+.seg.five { gap: 2px; padding: 3px; }
+.seg.five button { min-height: 42px; font-size: 13.5px; padding: 0 2px; }
+
+/* "Got it": the correction stays pinned above the button */
+.dock.ack { align-items: stretch; gap: 10px; }
+.pinned { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto; }
+.pinned .fix { align-self: stretch; max-width: none; }
+.pinned .fix .right { font-size: 20px; }

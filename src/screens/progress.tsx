@@ -9,6 +9,7 @@ import { LEARNED_STEP, DAY, nextLabel } from '../lib/srs'
 import { norm } from '../lib/grade'
 import { go, open, overlays, route } from '../lib/nav'
 import { openTest } from '../lib/placement'
+import { CHALLENGES, CHALLENGE_INFO, challengeOf } from '../lib/challenge'
 import { Icon, Seg, Sheet, fmtDate } from '../ui'
 
 export function Progress() {
@@ -54,8 +55,8 @@ export function Progress() {
           </div>
           <div class="bar" role="progressbar" aria-valuenow={Math.round(lv.pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Progress to ${lv.next}`}><span style={{ width: `${Math.max(4, lv.pct * 100)}%` }} /></div>
           {last && <p class="muted">Placement test {fmtDate(last.at)}: {last.label}. {last.summary}</p>}
-          <div class="between"><span><b>Challenge</b><br /><span class="muted small">{(p.challenge ?? 'gentle') === 'gentle' ? 'You succeed by trying and thinking; progress a little slower.' : 'Slightly above your level.'}</span></span></div>
-          <Seg label="Challenge" value={p.challenge ?? 'gentle'} onChange={(v) => setProfile({ challenge: v })} options={[['gentle', 'Gentle'], ['standard', 'Standard']]} />
+          <div><b>Challenge</b> <span class="muted small">· {CHALLENGE_INFO[challengeOf(p.challenge)].blurb}</span></div>
+          <div class="seg five" role="group" aria-label="Challenge">{CHALLENGES.map((c) => <button class={challengeOf(p.challenge) === c ? 'on press' : 'press'} aria-pressed={challengeOf(p.challenge) === c} onClick={() => setProfile({ challenge: c })}>{CHALLENGE_INFO[c].label}</button>)}</div>
           <button class="btn btn-quiet btn-sm press" onClick={() => { openTest(); go('placement') }}>{p.placementDraft ? 'Continue the placement test' : last ? 'Retake the placement test' : 'Take the placement test'} (3 short parts)</button>
         </div>
         <span class="label">Stage</span>

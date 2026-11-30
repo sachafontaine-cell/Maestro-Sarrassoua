@@ -12,6 +12,7 @@ import { grade, norm, wordCount, type Grade } from './grade'
 import { command, RATE_STEP, type Command } from './commands'
 import { ReplyParser, type Gloss, type NoteMistake, type Seg } from './reply'
 import { glossCue, glossFor, parseGloss } from './gloss'
+import { CHALLENGE_INFO, challengeOf } from './challenge'
 import { AiError, call, type Msg } from './ai'
 import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
 import { listen, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
@@ -57,6 +58,10 @@ export interface Live {
   struggle: boolean
   /** Words tapped for their meaning (they join the review list at the recap). */
   looked: Gloss[]
+  /** Corrections kept on screen until "Got it" (screen mode). */
+  pinned: Correction[]
+  /** Waiting for "Got it" (a correction) or "Next" (a missed review item). */
+  awaitingAck?: 'correction' | 'review'
   recap?: Recap
 }
 
@@ -84,6 +89,8 @@ let injected: string | null = null
 /** Hands-free switched on or off mid-conversation: tell the tutor with the next turn. */
 let modeNote: string | null = null
 let hfHint = false
+/** Resolves the "Got it" / "Next" wait. */
+let acker: (() => void) | null = null
 const HF_HINT = 'Hands-free. Say “repite” to hear it again, “en inglés” for English, or “terminar” to finish.'
 const RETRY = Symbol('retry')
 class Stop extends Error {}
@@ -112,7 +119,7 @@ export function startSession(o: StartOpts) {
   paused = null
   live.set({
     id: uid(), stage: p.stage, scenario: o.scenario, handsFree: o.handsFree, phase: items.length ? 'review' : 'talk', status: 'idle',
-    startedAt: now, review: { items, index: 0 }, bubbles: [], interim: '', mistakes: [], words: [], asks: 0, turns: 0, myWords: 0, tutorWords: 0, struggle: false, looked: [],
+    startedAt: now, review: { items, index: 0 }, bubbles: [], interim: '', mistakes: [], words: [], asks: 0, turns: 0, myWords: 0, tutorWords: 0, struggle: false, looked: [], pinned: [],
   })
   if (!profile.get().today || profile.get().today!.date !== dayKey(now) || profile.get().today!.scenario !== o.scenario) {
     setProfile({ today: { date: dayKey(now), stage: p.stage, scenario: o.scenario } })
@@ -146,6 +153,7 @@ export function endQuietly() {
   waiter = null
   paused = null
   injected = null
+  acker = null
   const l = live.get()
   if (l && l.phase !== 'done' && (l.turns > 0 || l.review.index > 0)) saveRecord(l, false)
   live.set(null)
@@ -163,7 +171,8 @@ export function finishNow() {
   mic = null
   waiter = null
   paused = null
-  patch({ phase: 'recap', status: 'thinking', interim: '' })
+  acker = null
+  patch({ phase: 'recap', status: 'thinking', interim: '', awaitingAck: undefined })
   void recapPhase(g).catch((e) => { if (!(e instanceof Stop)) patch({ error: { msg: e instanceof Error ? e.message : 'Recap failed.' }, status: 'idle' }) })
 }
 
@@ -279,6 +288,7 @@ export function setHandsFree(on: boolean) {
   mic?.cancel()
   mic = null
   patch({ handsFree: on })
+  if (on) acker?.()
   if (history.length) modeNote = on ? HANDS_FREE_ON : HANDS_FREE_OFF
   if (waiter) waiter(RETRY)
 }
@@ -342,6 +352,17 @@ export async function lookup(bubbleId: string, word: string): Promise<Gloss | nu
   } catch { return null }
 }
 
+/** Waits for "Got it" / "Next", so a correction stays on screen as long as you need. */
+async function waitAck(g: number, kind: 'correction' | 'review') {
+  patch({ awaitingAck: kind, status: 'idle' })
+  await new Promise<void>((r) => { acker = r })
+  acker = null
+  alive(g)
+  patch({ awaitingAck: undefined, pinned: [] })
+}
+/** The "Got it" / "Next" button. */
+export function ack() { acker?.() }
+
 /** Counts one more play of a tutor line; returns the new count. */
 function bumpPlays(id: string): number {
   let n = 0
@@ -385,7 +406,7 @@ async function reviewLoop(g: number) {
       break
     }
     const dont = /^(no se|no lo se|paso|skip|i don ?t know|ni idea)$/.test(norm(heard))
-    const gr: Grade = dont ? 'wrong' : grade(heard, it.card.answer, it.card.alts, profile.get().challenge !== 'standard')
+    const gr: Grade = dont ? 'wrong' : grade(heard, it.card.answer, it.card.alts, CHALLENGE_INFO[challengeOf(profile.get().challenge)].grading)
     const ok = gr !== 'wrong'
     saveCards([reviewCard(it.card, ok, heard, Date.now())])
     const items = live.get()!.review.items.map((x, i) => (i === live.get()!.review.index ? { ...x, heard, grade: gr } : x))
@@ -393,7 +414,8 @@ async function reviewLoop(g: number) {
     if (gr === 'right') await speak([es('¡Muy bien!'), es(it.card.answer)], g)
     else if (gr === 'close') await speak([es('Casi. Se dice:'), es(it.card.answer)], g)
     else await speak([es('Se dice:'), es(it.card.answer)], g)
-    if (!live.get()!.handsFree) await new Promise((r) => setTimeout(r, 900))
+    // A miss stays on screen until "Next" (hands-free: it was said, move on).
+    if (!live.get()!.handsFree) { if (gr === 'right') await new Promise((r) => setTimeout(r, 900)); else await waitAck(g, 'review') }
     patch((cur) => ({ review: { ...cur.review, index: cur.review.index + 1, shown: undefined } }))
   }
   patch({ phase: 'talk' })
@@ -432,7 +454,7 @@ async function talkLoop(g: number) {
   const now = Date.now()
   const weak = rankWeak(weakness(mistakes.get(), Object.values(sessions.get()), now, priorFrom(profile.get())))
   const words = Object.values(cards.get()).filter((c) => c.step <= 2).sort((a, b) => b.created - a.created).slice(0, 4)
-  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, challenge: profile.get().challenge ?? 'gentle', minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
+  system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, challenge: challengeOf(profile.get().challenge), minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
   patch({ talkAt: Date.now() })
   if (!history.length && l.handsFree && !hfHint) { hfHint = true; await speak([en(HF_HINT)], g) }
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)
@@ -447,6 +469,8 @@ async function talkLoop(g: number) {
     if (modeNote) { notes.push({ role: 'system', content: modeNote }); modeNote = null }
     if (elapsed > WRAP_MS && !wrapSent) { wrapSent = true; notes.push({ role: 'system', content: WRAP_UP }) }
     const done = await tutorTurn([{ role: 'user', content: heard }, ...notes], g)
+    // A correction stays on screen until "Got it": take the time to absorb it.
+    if (!live.get()!.handsFree && live.get()!.pinned.length) await waitAck(g, 'correction')
     if (done || Date.now() - live.get()!.startedAt > END_MS) { patch({ phase: 'recap' }); return }
   }
 }
@@ -465,6 +489,8 @@ async function onCommand(c: Command, g: number): Promise<boolean> {
 
 function addMine(text: string) {
   patch((l) => ({
+    // "Fix it yourself" corrections are shown (and kept on screen) once you've had your try.
+    pinned: [...l.pinned, ...l.bubbles.flatMap((b) => (b.corrections ?? []).filter((x) => x.big && !x.revealed).map((x) => ({ ...x, revealed: true })))],
     bubbles: [...l.bubbles.map((b) => b.corrections ? { ...b, corrections: b.corrections.map((x) => ({ ...x, revealed: true })) } : b), { id: uid(), who: 'me' as const, text }],
     turns: l.turns + 1,
     myWords: l.myWords + wordCount(text),
@@ -510,6 +536,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
         for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i].who === 'me') { if (corrections.length) bubbles[i] = { ...bubbles[i], corrections }; break }
         return {
           bubbles,
+          pinned: [...cur.pinned, ...corrections.filter((c) => c.big && c.revealed)],
           mistakes: [...cur.mistakes, ...ms],
           words: [...cur.words, ...notes.words.filter((w) => !cur.words.some((x) => norm(x.es) === norm(w.es)))],
           struggle: notes.struggle,

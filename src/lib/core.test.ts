@@ -306,19 +306,29 @@ describe('hearing', () => {
   })
 })
 
-describe('gentle challenge', () => {
-  it('accepts close-enough answers and most key words', () => {
-    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], false)).not.toBe('right')
-    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], true)).toBe('right')
-    expect(grade('nager', 'nadar', [], true)).not.toBe('right')
+describe('challenge levels', () => {
+  it('grade: lenient accepts close enough and most key words; strict wants it exact', () => {
+    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], 'normal')).not.toBe('right')
+    expect(grade('voy a limpiar cocina', 'Voy a limpiar la cocina mañana.', [], 'lenient')).toBe('right')
+    expect(grade('voy a limpiar la cosina mañana', 'Voy a limpiar la cocina mañana.', [], 'strict')).toBe('right')
+    expect(grade('nager', 'nadar', [], 'lenient')).not.toBe('right')
   })
-  it('tells the tutor to speak at the learner’s level, unless Standard', () => {
+  it('tells the tutor how to speak at each level; Mild by default', () => {
     const base = { stage: 1 as const, scenarioId: 'tasks', region: 'bogota' as const, level: 2, weak: ['verb' as const], recurring: [], words: [], handsFree: false, minutes: 10 }
-    const g = sessionBlock(base)
-    expect(g).toContain('CHALLENGE: GENTLE')
-    expect(g).toContain('level estimate: A1+') // speaks a notch below A2
-    const s = sessionBlock({ ...base, challenge: 'standard' })
-    expect(s).not.toContain('CHALLENGE: GENTLE')
-    expect(s).toContain('level estimate: A2')
+    const mild = sessionBlock(base)
+    expect(mild).toContain('CHALLENGE: MILD')
+    expect(mild).toContain('ONE new useful word or expression EVERY turn')
+    expect(mild).toContain('level estimate: A2')
+    expect(sessionBlock({ ...base, challenge: 'gentle' })).toContain('level estimate: A1+')
+    expect(sessionBlock({ ...base, challenge: 'medium' })).not.toContain('CHALLENGE:')
+    expect(sessionBlock({ ...base, challenge: 'hard' })).toContain('level estimate: A2+')
+    expect(sessionBlock({ ...base, challenge: 'crazy' })).toContain('CHALLENGE: CRAZY')
+  })
+  it('reads old saved values', () => {
+    expect(challengeOf('standard')).toBe('medium')
+    expect(challengeOf(undefined)).toBe('mild')
+    expect(challengeOf('hard')).toBe('hard')
   })
 })
+
+import { challengeOf } from './challenge'

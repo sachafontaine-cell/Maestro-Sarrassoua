@@ -1,7 +1,7 @@
 // The session: review, then the conversation, then the recap. Tap-to-talk with the big gold
 // mic (thumb reach), or hands-free: three big buttons and nothing to read.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
+import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, ack, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
 import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
@@ -187,7 +187,32 @@ function ErrorBox({ l }: { l: Live }) {
   )
 }
 
+/** A correction (or a missed review answer) stays here until you tap the button. */
+function AckPanel({ l }: { l: Live }) {
+  return (
+    <footer class="dock ack">
+      {l.awaitingAck === 'correction' && (
+        <div class="pinned" role="note" aria-label="Correction">
+          {l.pinned.map((c) => (
+            <div class="fix">
+              {c.said && <span class="was">{c.said}</span>}
+              <span class="right">{c.fix}</span>
+              <span class="why">{TYPE_LABEL[c.type]}{c.why ? ` · ${c.why}` : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <button class="btn btn-primary btn-big press" style={{ width: '100%' }} onClick={ack}>{l.awaitingAck === 'review' ? 'Next' : 'Got it, continue'}</button>
+    </footer>
+  )
+}
+
 function Dock({ l }: { l: Live }) {
+  if (l.awaitingAck) return <AckPanel l={l} />
+  return <TalkDock l={l} />
+}
+
+function TalkDock({ l }: { l: Live }) {
   const [typing, setTyping] = useState(!canListen())
   const [text, setText] = useState('')
   const listening = l.status === 'listening'

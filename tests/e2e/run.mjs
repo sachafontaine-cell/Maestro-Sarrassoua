@@ -142,14 +142,18 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   expect(first.system.length === 2 && first.system.every((b) => b.cache_control?.type === 'ephemeral'), 'both system blocks cached')
   expect(first.cache_control?.type === 'ephemeral', 'conversation tail cached')
   expect(first.system[1].text.includes('ROSA') && first.system[1].text.includes('usted'), 'Rosa, usted')
-  expect(first.system[1].text.includes('CHALLENGE: GENTLE'), 'gentle by default')
+  expect(first.system[1].text.includes('CHALLENGE: MILD'), 'mild by default')
   expect(first.stream === true, 'streamed')
   // A big mistake: the written correction appears under what I said.
   await speakTurn(p, 'Ayer yo va al mercado')
-  await p.getByText('Ayer fui al mercado', { exact: true }).waitFor()
-  await p.getByText(/Verb forms · ir in the past/).waitFor()
+  await p.getByText('Ayer fui al mercado', { exact: true }).first().waitFor()
+  await p.getByText(/Verb forms · ir in the past/).first().waitFor()
+  // The correction stays pinned (the mic waits) until "Got it".
+  await p.getByRole('button', { name: 'Got it, continue' }).waitFor()
+  expect(await p.getByRole('button', { name: 'Speak', exact: true }).count() === 0, 'mic waits for Got it')
   expect(posts(p)[1].body.system[0].text === first.system[0].text, 'the tutor prompt is byte-identical (cache hit)')
   await shot(p, '2-talk-correction')
+  await p.getByRole('button', { name: 'Got it, continue' }).click()
   // "repite": no new request, the last line is spoken again.
   const n = posts(p).length
   await p.waitForFunction(() => !document.querySelector('.mic').disabled)
@@ -286,7 +290,8 @@ await test('Gemini key: free tier, a whole session, recap, $0', async () => {
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   // Gemini ears: it records you, then Gemini writes down exactly what you said.
   await geminiTurn(p, 'Ayer yo va al mercado')
-  await p.getByText('Ayer fui al mercado', { exact: true }).waitFor()
+  await p.getByText('Ayer fui al mercado', { exact: true }).first().waitFor()
+  await p.getByRole('button', { name: 'Got it, continue' }).click()
   expect(p.heardAudio === 1, 'one recording written down by Gemini')
   const hearReq = p.calls.find((c) => c.gemini && c.body?.contents?.[0]?.parts?.some((x) => x.inlineData))
   expect(/Keep their grammar mistakes/i.test(hearReq.body.contents[0].parts[0].text) && hearReq.body.contents[0].parts[1].inlineData.mimeType === 'audio/wav', 'exact transcription asked, WAV sent')
@@ -328,11 +333,29 @@ await test('tap a word: verbs explained from the tutor’s notes, other words lo
   await p.getByRole('button', { name: 'bien', exact: true }).click()
   await p.getByText('· well, good').waitFor()
   expect(posts(p).length === n + 1 && /You help a learner/.test(posts(p)[n].body.system[0].text), 'other word looked up once')
+  await p.getByRole('button', { name: 'Got it, continue' }).click()
   await speakTurn(p, 'terminar')
   await p.getByRole('button', { name: 'Done' }).click()
   await p.getByRole('button', { name: 'Progress' }).click()
   await p.getByRole('button', { name: /learned/ }).click()
   await p.getByRole('dialog').getByText('you bought (past, usted)').waitFor()
+  await p.context().close()
+})
+
+await test('review: a missed answer stays on screen until Next', async () => {
+  const p = await page()
+  await addKey(p)
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByText('Quick review · 1 of 8').waitFor()
+  await speakTurn(p, 'no tengo idea de nada')
+  await p.getByText('Not quite').waitFor()
+  await p.getByRole('button', { name: 'Next', exact: true }).waitFor()
+  await p.waitForTimeout(1500)
+  expect(await p.getByText('Quick review · 1 of 8').count() === 1, 'still on the missed item')
+  await shot(p, 'd-review-next')
+  await p.getByRole('button', { name: 'Next', exact: true }).click()
+  await p.getByText('Quick review · 2 of 8').waitFor()
   await p.context().close()
 })
 
@@ -465,8 +488,8 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.waitForTimeout(300)
   await p.goto(BASE + '#/progress')
   await p.getByText(/Stage 2 unlocks when you/).waitFor()
-  await p.getByRole('button', { name: 'Standard' }).click() // challenge: one place, Progress
-  await p.getByText('Slightly above your level.').waitFor()
+  await p.getByRole('button', { name: 'Medium' }).click() // challenge: one place, Progress
+  await p.getByText(/Slightly above your level, fewer hints\./).waitFor()
   await p.getByRole('button', { name: 'Stage 2 · Catalina' }).click()
   await p.getByRole('button', { name: 'Home' }).click()
   await p.getByText('Catalina · Medellín').waitFor()
@@ -479,7 +502,7 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.getByText(/Phone call: listen first/).waitFor() // no words on screen for the call
   const sys = posts(p)[0].body.system[1].text
   expect(sys.includes('CATALINA') && sys.includes('Medellín') && sys.includes('PHONE CALL'), 'Catalina from Medellín, on the phone')
-  expect(!sys.includes('CHALLENGE: GENTLE'), 'standard challenge as chosen')
+  expect(!sys.includes('CHALLENGE:'), 'medium challenge as chosen (the general rules)')
   await shot(p, '8-stage2-phone')
   await p.context().close()
 })

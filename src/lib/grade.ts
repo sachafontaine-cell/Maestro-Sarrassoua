@@ -33,8 +33,9 @@ const optional = new Set(['por', 'favor', 'usted', 'yo', 'el', 'la', 'los', 'las
 
 export type Grade = 'right' | 'close' | 'wrong'
 
-/** Gentle (the default) accepts a little more: close enough counts, most key words are enough. */
-export function grade(heard: string, answer: string, alts: string[] = [], gentle = false): Grade {
+/** How strict: lenient (Gentle, Mild) accepts close enough and most key words; strict (Hard, Crazy) wants it exact. */
+export function grade(heard: string, answer: string, alts: string[] = [], grading: 'lenient' | 'normal' | 'strict' = 'normal'): Grade {
+  const gentle = grading === 'lenient'
   const h = norm(heard)
   if (!h) return 'wrong'
   let best = 0
@@ -46,7 +47,8 @@ export function grade(heard: string, answer: string, alts: string[] = [], gentle
     const all = words.length > 0 && found >= (gentle ? Math.ceil(words.length * 0.8) : words.length)
     best = Math.max(best, all ? Math.max(s, 0.86) : s)
   }
-  return gentle ? (best >= 0.78 ? 'right' : best >= 0.55 ? 'close' : 'wrong') : best >= 0.85 ? 'right' : best >= 0.65 ? 'close' : 'wrong'
+  const [right, close] = gentle ? [0.78, 0.55] : grading === 'strict' ? [0.9, 0.72] : [0.85, 0.65]
+  return best >= right ? 'right' : best >= close ? 'close' : 'wrong'
 }
 
 export const wordCount = (s: string) => norm(s).split(' ').filter(Boolean).length
