@@ -26,9 +26,14 @@ export class Voice {
   floor = 0.004
   heard = false
   lastSpeech = 0
+  /** The quietest level of the last ~2 seconds is the room (or car) noise; speech is well above it. */
+  private recent: number[] = []
   frame(rms: number, now: number) {
-    const speaking = rms > Math.max(0.012, this.floor * 3.2)
-    if (speaking) { this.heard = true; this.lastSpeech = now } else this.floor = this.floor * 0.95 + rms * 0.05
+    this.recent.push(rms)
+    if (this.recent.length > 8) this.recent.shift()
+    this.floor = Math.max(0.003, Math.min(...this.recent))
+    const speaking = this.recent.length >= 2 && rms > Math.max(0.015, this.floor * 2.8)
+    if (speaking) { this.heard = true; this.lastSpeech = now }
     return speaking
   }
 }

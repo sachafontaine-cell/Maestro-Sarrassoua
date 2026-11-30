@@ -14,7 +14,7 @@ import { ReplyParser, type Gloss, type NoteMistake, type Seg } from './reply'
 import { glossCue, glossFor, parseGloss } from './gloss'
 import { AiError, call, type Msg } from './ai'
 import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
-import { listen, loadVoices, MicError, SpeakQueue, stopSpeaking, unlockSpeech, type Listening } from './speech'
+import { listen, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
@@ -83,6 +83,8 @@ let mic: Listening | null = null
 let injected: string | null = null
 /** Hands-free switched on or off mid-conversation: tell the tutor with the next turn. */
 let modeNote: string | null = null
+let hfHint = false
+const HF_HINT = 'Hands-free. Say “repite” to hear it again, “en inglés” for English, or “terminar” to finish.'
 const RETRY = Symbol('retry')
 class Stop extends Error {}
 
@@ -104,6 +106,7 @@ export function startSession(o: StartOpts) {
   history = []
   lastSay = []
   lastSayId = ''
+  hfHint = false
   wrapSent = false
   modeNote = null
   paused = null
@@ -188,11 +191,18 @@ async function hear(g: number): Promise<string> {
     if (injected) { const t = injected; injected = null; return t }
     const l = live.get()!
     if (l.handsFree) {
+      // Opening the mic switches Bluetooth to "phone call" mode: wait until she has really
+      // finished (and a little more), or the end of her sentence is cut.
+      // Once per session, the first time it listens hands-free in the conversation: the commands.
+      if (!hfHint && live.get()!.phase === 'talk') { hfHint = true; await speak([en(HF_HINT)], g) }
+      await whenQuiet(900)
+      alive(g)
+      if (injected || paused) continue
       patch({ status: 'listening', interim: '' })
       const lang = stageLang(l.stage)
       mic = listen({ lang, untilStopped: false, onInterim: (t) => patch({ interim: t }) })
       let text: string
-      try { text = await mic.result } catch (e) { mic = null; await micFailed(e, g); continue } finally { mic = null }
+      try { text = await mic.result } catch (e) { mic = null; noteMicClosed(); await micFailed(e, g); continue } finally { mic = null; noteMicClosed() }
       alive(g)
       if (injected || live.get()!.status === 'paused' || !live.get()!.handsFree) continue
       patch({ interim: '' })
@@ -424,6 +434,7 @@ async function talkLoop(g: number) {
   const words = Object.values(cards.get()).filter((c) => c.step <= 2).sort((a, b) => b.created - a.created).slice(0, 4)
   system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
   patch({ talkAt: Date.now() })
+  if (!history.length && l.handsFree && !hfHint) { hfHint = true; await speak([en(HF_HINT)], g) }
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)
   for (;;) {
     alive(g)
@@ -470,8 +481,10 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
     const mult = (getScenario(l.scenario).phone ? 1.1 : 1) * (l.struggle ? 0.9 : 1)
     const q = new SpeakQueue((lang) => sayOpts(l.stage, lang, mult))
     q.onStart = () => { if (gen === g) patch({ status: 'speaking' }) }
+    // Hands-free (often Bluetooth): her whole reply in one go, so nothing cuts between sentences.
+    const whole = l.handsFree
     const parser = new ReplyParser((s) => {
-      q.push(s.text, s.lang)
+      if (!whole) q.push(s.text, s.lang)
       patch((cur) => ({ bubbles: cur.bubbles.map((b) => (b.id === id ? { ...b, text: (b.text + ' ' + s.text).trim() } : b)) }))
     })
     ctrl = new AbortController()
@@ -479,6 +492,12 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
       const res = await call({ system, messages: [...history, ...add], maxTokens: 1200, kind: 'turn', session: l.id, onText: (d) => parser.push(d), signal: ctrl.signal })
       alive(g)
       const { segs, notes } = parser.end()
+      if (whole) {
+        const wait = 1500 - sinceMicClosed()
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        alive(g)
+        for (const sg of segs) q.push(sg.text, sg.lang)
+      }
       history.push(...add, { role: 'assistant', content: res.content as unknown as Exclude<Msg['content'], string | undefined> } as Msg)
       if (segs.length) { lastSay = segs; lastSayId = id }
       const corrections: Correction[] = notes.mistakes.map((m) => ({ ...m, revealed: !m.ask }))

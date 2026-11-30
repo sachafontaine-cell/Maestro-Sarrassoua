@@ -257,6 +257,9 @@ await test('hands-free: big buttons only, listens by itself, nothing written unt
   await waitSpoken(p, /Your top 3 fixes/)
   await p.getByRole('button', { name: 'Done' }).waitFor({ timeout: 10000 })
   await p.getByText('Ayer fui al mercado').first().waitFor() // written in the recap
+  expect((await spoken(p)).some((t) => /^Hands-free\. Say “repite”/.test(t)), 'commands reminder spoken')
+  const overlaps = await p.evaluate(() => window.__stt.overlaps)
+  expect(overlaps === 0, `mic never opens while she speaks (Bluetooth): ${overlaps}`)
   const hf = posts(p).find((c) => c.body.messages.some((m) => m.role === 'system' && /HANDS-FREE/.test(m.content)))
   expect(!!hf, 'the tutor knows it is hands-free')
   expect(p.errors.length === 0, 'no console errors: ' + p.errors.join(' | '))

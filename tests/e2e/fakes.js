@@ -1,12 +1,13 @@
 // Injected into the page before the app starts: a fake microphone (speech recognition) and a
 // fake voice (speech synthesis) that the tests drive. Headless Chromium has neither.
 (() => {
-  const stt = { active: null, queue: [], log: [], denied: false, silenceMs: 4000, started: 0 }
+  const stt = { active: null, queue: [], log: [], denied: false, silenceMs: 4000, started: 0, overlaps: 0 }
   window.__stt = stt
   class FakeRec {
     constructor() { this.lang = ''; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.onresult = null; this.onerror = null; this.onend = null; this.onspeechstart = null; this._timer = null }
     start() {
       stt.started++
+      if (window.speechSynthesis && window.speechSynthesis.speaking) stt.overlaps++ // mic opened while the tutor still speaks
       stt.log.push('start:' + this.lang)
       stt.active = this
       if (stt.denied) { setTimeout(() => { this.onerror && this.onerror({ error: 'not-allowed' }); this._end() }, 10); return }

@@ -173,10 +173,11 @@ describe('voices', () => {
     expect(bestVoice('es-MX', 'Spain', list)!.name).toBe('Spain')
     expect(voiceScore(v('fr-FR'), 'es-MX')).toBe(-1)
   })
-  it('cuts long text at sentence ends', () => {
+  it('cuts long text at sentence ends, keeps short ones together', () => {
     const long = 'Hola. ' + 'palabra '.repeat(40) + 'fin.'
-    expect(chunks(long).every((c) => c.length <= 180)).toBe(true)
-    expect(chunks('Uno. Dos.')).toEqual(['Uno.', 'Dos.'])
+    expect(chunks(long).every((c) => c.length <= 220)).toBe(true)
+    expect(chunks('Uno. Dos.')).toEqual(['Uno. Dos.']) // short sentences stay together
+    expect(chunks('a'.repeat(150) + '. ' + 'b'.repeat(150) + '.').length).toBe(2)
   })
 })
 

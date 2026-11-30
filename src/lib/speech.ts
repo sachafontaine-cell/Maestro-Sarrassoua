@@ -57,17 +57,21 @@ export const voicesFor = (want: VoiceLang, list = voiceList) =>
 
 export interface SayOpts { lang: VoiceLang; voice?: SpeechSynthesisVoice; rate: number }
 
-/** Long text cut at sentence ends (Chrome stops long utterances on its own). */
-export function chunks(text: string, max = 180): string[] {
+/** Text in pieces of up to `max` characters, cut only at sentence ends (or commas, for very long
+ *  sentences): fewer pieces means fewer gaps for anything to cut into. */
+export function chunks(text: string, max = 220): string[] {
   const out: string[] = []
+  let cur = ''
+  const push = (s: string) => { if (!s) return; if (cur && (cur + ' ' + s).length > max) { out.push(cur); cur = s } else cur = cur ? `${cur} ${s}` : s }
   for (const sentence of text.split(/(?<=[.!?…])\s+/)) {
     let s = sentence.trim()
     while (s.length > max) {
       const cut = s.lastIndexOf(',', max) > 40 ? s.lastIndexOf(',', max) + 1 : s.lastIndexOf(' ', max)
-      out.push(s.slice(0, cut > 0 ? cut : max).trim()); s = s.slice(cut > 0 ? cut : max).trim()
+      push(s.slice(0, cut > 0 ? cut : max).trim()); s = s.slice(cut > 0 ? cut : max).trim()
     }
-    if (s) out.push(s)
+    push(s)
   }
+  if (cur) out.push(cur)
   return out
 }
 
@@ -83,8 +87,12 @@ export function speakOne(text: string, o: SayOpts): Promise<void> {
     u.lang = o.voice?.lang ?? o.lang
     if (o.voice) u.voice = o.voice
     u.rate = o.rate
-    // Chrome sometimes never fires "end": a safety timer based on the length.
-    const t = setTimeout(done, (2500 + part.length * 95) / Math.max(0.5, o.rate))
+    // Chrome sometimes never fires "end": a safety timer based on the length, which waits
+    // longer while the phone says it's still speaking (Bluetooth is slower), up to 60 s.
+    let t: ReturnType<typeof setTimeout>
+    const started = Date.now()
+    const check = () => { if (s.speaking && Date.now() - started < 60000) t = setTimeout(check, 400); else done() }
+    t = setTimeout(check, (2500 + part.length * 95) / Math.max(0.5, o.rate))
     const finish = () => { clearTimeout(t); done() }
     u.onend = finish
     u.onerror = finish
@@ -92,6 +100,27 @@ export function speakOne(text: string, o: SayOpts): Promise<void> {
     s.speak(u)
   })), Promise.resolve())
 }
+
+/** Resolves once the phone has been silent for `ms` (it can report "done" a little early). */
+export function whenQuiet(ms: number): Promise<void> {
+  const s = synth()
+  return new Promise((ok) => {
+    let quietSince = s?.speaking ? 0 : Date.now()
+    const t0 = Date.now()
+    const tick = () => {
+      if (s?.speaking) quietSince = 0
+      else if (!quietSince) quietSince = Date.now()
+      if ((quietSince && Date.now() - quietSince >= ms) || Date.now() - t0 > 20000) ok()
+      else setTimeout(tick, 100)
+    }
+    tick()
+  })
+}
+
+/** When the microphone was last closed (Bluetooth needs a moment to switch back to audio). */
+let micClosedAt = 0
+export const noteMicClosed = () => { micClosedAt = Date.now() }
+export const sinceMicClosed = () => (micClosedAt ? Date.now() - micClosedAt : Infinity)
 
 /** Stops speaking right away (and anything queued). */
 export function stopSpeaking() {
@@ -180,7 +209,7 @@ export function mergeHeard(prev: string, next: string): string {
 }
 
 /** How long a pause ends your turn in hands-free mode, and how long it waits for you to start. */
-export const PAUSE_MS = 1700
+export const PAUSE_MS = 2000
 export const NO_SPEECH_MS = 9000
 
 /** Listens with the phone's own recognizer (Google, in Chrome), without gaps between pauses. */
