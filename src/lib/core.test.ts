@@ -317,10 +317,11 @@ describe('challenge levels', () => {
     const base = { stage: 1 as const, scenarioId: 'tasks', region: 'bogota' as const, level: 2, weak: ['verb' as const], recurring: [], words: [], handsFree: false, minutes: 10 }
     const easy = sessionBlock(base)
     expect(easy).toContain('CHALLENGE: EASY')
-    expect(easy).toContain('ONE new useful word or expression EVERY turn')
-    expect(easy).toContain('level estimate: A2')
-    expect(sessionBlock({ ...base, challenge: 'medium' })).not.toContain('CHALLENGE:')
-    expect(sessionBlock({ ...base, challenge: 'hard' })).toContain('level estimate: A2+')
+    expect(easy).toContain('every THIRD reply')
+    expect(easy).toContain('level estimate: A2') // A2 + a hair
+    expect(sessionBlock({ ...base, challenge: 'medium' })).toContain('every OTHER reply')
+    expect(sessionBlock({ ...base, challenge: 'medium' })).toContain('level estimate: A2+')
+    expect(sessionBlock({ ...base, challenge: 'hard' })).toContain('level estimate: B1')
   })
   it('reads old saved values', () => {
     expect(challengeOf('standard')).toBe('medium')

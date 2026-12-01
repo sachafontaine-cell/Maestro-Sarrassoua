@@ -489,7 +489,7 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.goto(BASE + '#/progress')
   await p.getByText(/Stage 2 unlocks when you/).waitFor()
   await p.getByRole('button', { name: 'Medium' }).click() // challenge: one place, Progress
-  await p.getByText(/Slightly above your level, fewer hints\./).waitFor()
+  await p.getByText(/A bit above your level; a new word every other reply\./).waitFor()
   await p.getByRole('button', { name: 'Stage 2 · Catalina' }).click()
   await p.getByRole('button', { name: 'Home' }).click()
   await p.getByText('Catalina · Medellín').waitFor()
@@ -502,7 +502,7 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.getByText(/Phone call: listen first/).waitFor() // no words on screen for the call
   const sys = posts(p)[0].body.system[1].text
   expect(sys.includes('CATALINA') && sys.includes('Medellín') && sys.includes('PHONE CALL'), 'Catalina from Medellín, on the phone')
-  expect(!sys.includes('CHALLENGE:'), 'medium challenge as chosen (the general rules)')
+  expect(sys.includes('CHALLENGE: MEDIUM'), 'medium challenge as chosen')
   await shot(p, '8-stage2-phone')
   await p.context().close()
 })
