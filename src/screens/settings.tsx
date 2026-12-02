@@ -128,6 +128,12 @@ function VoiceSection() {
           <span class="grow"><b>Hands-free by default</b><br /><span class="muted">Listens by itself after the tutor speaks; big buttons, nothing to read. For driving and walks.</span></span>
           <Switch on={s.handsFreeDefault} label="Hands-free by default" onChange={(v) => setSettings({ handsFreeDefault: v })} />
         </div>
+        {provider() === 'gemini' && (s.hearing ?? 'gemini') === 'gemini' && (
+          <div class="setrow">
+            <span class="grow"><b>Car Bluetooth: use the phone’s mic</b><br /><span class="muted">Keeps the car out of “phone call” mode, so Rosa isn’t cut off and there’s no beep. Keep the phone within reach of your voice.</span></span>
+            <Switch on={!s.bluetoothMic} label="Use the phone’s mic with car Bluetooth" onChange={(v) => setSettings({ bluetoothMic: !v })} />
+          </div>
+        )}
         <button class="setrow press" onClick={testMic} disabled={mic.busy || !canListen()}><Icon.mic /><span class="grow">Test the microphone</span>{mic.busy && <Spinner />}</button>
       </div>
       {!canListen() && <p class="setnote">Speech recognition isn’t available in this browser: use Chrome. You can still type.</p>}

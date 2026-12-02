@@ -204,7 +204,7 @@ async function hear(g: number): Promise<string> {
       // finished (and a little more), or the end of her sentence is cut.
       // Once per session, the first time it listens hands-free in the conversation: the commands.
       if (!hfHint && live.get()!.phase === 'talk') { hfHint = true; await speak([en(HF_HINT)], g) }
-      await whenQuiet(900)
+      await whenQuiet(1500)
       alive(g)
       if (injected || paused) continue
       patch({ status: 'listening', interim: '' })
@@ -519,7 +519,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
       alive(g)
       const { segs, notes } = parser.end()
       if (whole) {
-        const wait = 1500 - sinceMicClosed()
+        const wait = 2500 - sinceMicClosed()
         if (wait > 0) await new Promise((r) => setTimeout(r, wait))
         alive(g)
         for (const sg of segs) q.push(sg.text, sg.lang)

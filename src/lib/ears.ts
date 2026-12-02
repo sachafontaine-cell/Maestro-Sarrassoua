@@ -38,7 +38,27 @@ export class Voice {
   }
 }
 
-export function makeEars(transcribe: (wavBase64: string, lang: string) => Promise<string>, onState?: (s: 'listening' | 'writing') => void) {
+/** Microphone names that are a car kit or Bluetooth headset (Chrome on Android lists them by name). */
+export const isBluetoothMic = (label: string) => /bluetooth|\bbt\b|headset|hands[- ]?free|car\b|sco\b/i.test(label)
+
+/**
+ * The phone's own microphone, when a Bluetooth one (the car) is connected. Opening a Bluetooth
+ * mic switches the car to "phone call" mode (the beep), and switching back cuts the tutor off.
+ * With the phone's mic, the car stays in normal audio mode. Undefined = let the phone choose.
+ */
+let micCache: string | undefined
+export async function phoneMicId(): Promise<string | undefined> {
+  try {
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput')
+    if (!list.some((d) => isBluetoothMic(d.label))) return undefined
+    const own = list.find((d) => /speaker|built-?in|phone|bottom|internal/i.test(d.label) && !isBluetoothMic(d.label))
+      ?? list.find((d) => d.deviceId !== 'default' && d.deviceId !== 'communications' && d.label && !isBluetoothMic(d.label))
+    micCache = own?.deviceId ?? micCache
+    return own?.deviceId
+  } catch { return micCache }
+}
+
+export function makeEars(transcribe: (wavBase64: string, lang: string) => Promise<string>, onState?: (s: 'listening' | 'writing') => void, avoidBluetooth: () => boolean = () => true) {
   return (o: ListenOpts): Listening => {
     let stopped = false, cancelled = false, settled = false
     let resolve!: (s: string) => void, reject!: (e: unknown) => void
@@ -62,7 +82,8 @@ export function makeEars(transcribe: (wavBase64: string, lang: string) => Promis
     ;(async () => {
       let stream: MediaStream
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        const deviceId = avoidBluetooth() ? await phoneMicId() : undefined
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } })
       } catch (e) {
         settled = true
         const name = (e as { name?: string })?.name

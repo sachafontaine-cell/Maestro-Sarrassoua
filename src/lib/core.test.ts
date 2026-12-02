@@ -333,3 +333,22 @@ describe('challenge levels', () => {
 })
 
 import { challengeOf } from './challenge'
+
+import { isBluetoothMic, phoneMicId } from './ears'
+describe('car Bluetooth', () => {
+  it('recognises a Bluetooth mic by name', () => {
+    expect(isBluetoothMic('Bluetooth headset')).toBe(true)
+    expect(isBluetoothMic('Toyota Hands-Free')).toBe(true)
+    expect(isBluetoothMic('Speakerphone')).toBe(false)
+  })
+  it('picks the phone’s own mic when the car is connected, and nothing special otherwise', async () => {
+    const g = globalThis as unknown as { navigator?: unknown }
+    const before = g.navigator
+    const set = (labels: string[]) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: { enumerateDevices: async () => labels.map((label, i) => ({ kind: 'audioinput', label, deviceId: i === 0 ? 'default' : `id${i}` })) } } })
+    set(['Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'])
+    expect(await phoneMicId()).toBe('id1')
+    set(['Default', 'Speakerphone'])
+    expect(await phoneMicId()).toBeUndefined()
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: before })
+  })
+})

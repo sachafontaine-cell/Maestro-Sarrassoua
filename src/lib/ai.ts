@@ -182,7 +182,7 @@ export const geminiHearing = () => provider() === 'gemini' && !!settings.get().a
 
 const ears = makeEars(async (wavB64, lang) => {
   try { return await geminiTranscribe(settings.get().apiKey!, wavB64, lang) } catch (e) { throw geminiError(e) }
-})
+}, undefined, () => !settings.get().bluetoothMic)
 /** Picks the ears from the settings; called at start and whenever the settings change. */
 export function updateEars() { useGeminiEars(geminiHearing() ? ears : null) }
 settings.subscribe(updateEars)

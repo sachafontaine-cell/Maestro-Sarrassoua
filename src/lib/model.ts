@@ -29,6 +29,8 @@ export interface Settings {
   voiceEn?: string
   /** Who writes down what you say: Gemini (records you; best with an accent) or the phone. */
   hearing?: 'gemini' | 'phone'
+  /** With car Bluetooth: listen with the phone's own mic (default), so the car never switches to call mode. */
+  bluetoothMic?: boolean
   /** Daily reminders start time ("08:30"); later ones follow (lib/reminders.ts). */
   reminderStart: string
   /** The start time the Google Calendar reminders were made for. */

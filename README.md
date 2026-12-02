@@ -79,6 +79,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 | Corrections and missed review answers stay on screen until “Got it” / “Next” (screen mode) | Time to absorb them | `waitAck` in `src/lib/session.ts` |
 | Answers graded on the phone (fuzzy match), not by the AI | Instant and free | `src/lib/grade.ts` |
 | 15 minutes in all: review up to 2, wrap-up from 12½, conversation ends by 14, then the recap | Your 15–20 min a day | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
+| With car Bluetooth, the app listens with the phone's own mic (Gemini hearing) | Opening the car's Bluetooth mic switches the car to call mode (the beep) and cut Rosa off | Settings → Voice → Car Bluetooth: use the phone's mic. Code: `phoneMicId` in `src/lib/ears.ts` |
 | Gemini writes down what you say (records you, then transcribes exactly, mistakes and French words included) | The phone's recognizer missed words with an accent | Settings → Voice → Hearing you → Phone. Code: `src/lib/ears.ts`, `geminiTranscribe` in `gemini.ts` |
 | Each choice lives in one place (this table) | So any one can be walked back alone | Edit that one place; later changes come as one commit each (`git revert <commit>`) |
 
