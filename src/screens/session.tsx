@@ -6,7 +6,7 @@ import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
 import { canListen } from '../lib/speech'
-import { Icon, Sheet, Spinner } from '../ui'
+import { FixCard, Icon, Sheet, Spinner } from '../ui'
 import { hasGloss, tokens } from '../lib/gloss'
 import type { Gloss } from '../lib/reply'
 
@@ -46,7 +46,7 @@ function SessionBar({ l, dark }: { l: Live; dark?: boolean }) {
   return (
     <div class={`sessbar${dark ? ' dark' : ''}`} role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={15} aria-valuenow={mins} aria-valuetext={`${mins} of 15 minutes`}>
       <div class="track"><span style={{ width: `${Math.round(pct * 100)}%` }} /><i style={{ left: `${(REVIEW_MS / TOTAL_MS) * 100}%` }} /><i style={{ left: `${(WRAP_MS / TOTAL_MS) * 100}%` }} /></div>
-      <span class="num">{done ? 'Almost done' : `${mins} of 15 min`}</span>
+      <span class="num">{done ? `Done · ${l.recap?.minutes ?? Math.max(1, mins)} min` : `${mins} of 15 min`}</span>
     </div>
   )
 }
@@ -152,11 +152,7 @@ function Mine({ b }: { b: Bubble }) {
     <>
       <div class="bubble me">{b.text}</div>
       {b.corrections?.filter((c) => c.big).map((c) => c.revealed || peek ? (
-        <div class="fix" role="note">
-          {c.said && <span class="was">{c.said}</span>}
-          <span class="right">{c.fix}</span>
-          <span class="why">{TYPE_LABEL[c.type]}{c.why ? ` · ${c.why}` : ''}</span>
-        </div>
+        <FixCard f={c} typeLabel={TYPE_LABEL[c.type]} />
       ) : (
         <button class="fix try press" onClick={() => setPeek(true)}>
           <span class="right">Try to fix it yourself first</span>
@@ -194,11 +190,7 @@ function AckPanel({ l }: { l: Live }) {
       {l.awaitingAck === 'correction' && (
         <div class="pinned" role="note" aria-label="Correction">
           {l.pinned.map((c) => (
-            <div class="fix">
-              {c.said && <span class="was">{c.said}</span>}
-              <span class="right">{c.fix}</span>
-              <span class="why">{TYPE_LABEL[c.type]}{c.why ? ` · ${c.why}` : ''}</span>
-            </div>
+            <FixCard f={c} typeLabel={TYPE_LABEL[c.type]} />
           ))}
         </div>
       )}
@@ -260,11 +252,7 @@ function RecapView({ l }: { l: Live }) {
         {r.noteEs && <p class="muted"><i>{r.noteEs}</i></p>}
         {r.fixes.length > 0 && <h3 class="h3">Your top {r.fixes.length === 1 ? 'fix' : `${r.fixes.length} fixes`}</h3>}
         {r.fixes.map((f) => (
-          <div class="fix" style={{ alignSelf: 'stretch', maxWidth: 'none' }}>
-            {f.said && <span class="was">{f.said}</span>}
-            <span class="right">{f.fix}</span>
-            <span class="why">{TYPE_LABEL[f.type]}{f.why ? ` · ${f.why}` : ''}</span>
-          </div>
+          <FixCard f={f} typeLabel={TYPE_LABEL[f.type]} style={{ alignSelf: 'stretch', maxWidth: 'none' }} />
         ))}
         {r.words.length > 0 && (
           <>

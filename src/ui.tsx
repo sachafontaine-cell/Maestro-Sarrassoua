@@ -76,3 +76,15 @@ export function Seg<T extends string | number>({ options, value, onChange, label
 export function Spinner() { return <span class="spinner" aria-hidden="true" /> }
 
 export const fmtDate = (t: number) => new Date(t).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' })
+
+/** A correction: what you said (crossed out) and what it means, the right way and what it means, why. */
+export function FixCard({ f, typeLabel, style }: { f: { said: string; fix: string; why: string; en?: string; saidEn?: string }; typeLabel: string; style?: Record<string, string> }) {
+  return (
+    <div class="fix" role="note" style={style}>
+      {f.said && <span class="was-row"><span class="was">{f.said}</span>{f.saidEn && <span class="en"> (≈ “{f.saidEn}”)</span>}</span>}
+      <span class="right">{f.fix}</span>
+      {f.en && <span class="en-fix">= {f.en}</span>}
+      <span class="why">{typeLabel}{f.why ? ` · ${f.why}` : ''}</span>
+    </div>
+  )
+}

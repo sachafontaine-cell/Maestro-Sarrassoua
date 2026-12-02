@@ -195,8 +195,10 @@ describe('AI requests', () => {
     expect(block).toContain('"yo voy"')
   })
   it('reads the recap and the placement result', () => {
-    const r = parseRecap('<recap>{"fixes":[{"t":"verb","said":"yo va","fix":"yo voy","why":"ir"}],"cards":[{"cue":"How do you say: I go?","answer":"Voy.","alts":["Yo voy."],"t":"verb"}],"words":[{"es":"la llave","en":"faucet"}],"level":"A2-","note_en":"Good.","note_es":"Bien."}</recap>')!
+    const r = parseRecap('<recap>{"fixes":[{"t":"verb","said":"yo va","fix":"yo voy","en":"I go","said_en":"I goes","why":"ir"}],"cards":[{"cue":"How do you say: I go?","answer":"Voy.","alts":["Yo voy."],"t":"verb"}],"words":[{"es":"la llave","en":"faucet"}],"level":"A2-","note_en":"Good.","note_es":"Bien."}</recap>')!
     expect(r.fixes[0].fix).toBe('yo voy')
+    expect(r.fixes[0].en).toBe('I go')
+    expect(r.fixes[0].saidEn).toBe('I goes')
     expect(r.cards[0].alts).toEqual(['Yo voy.'])
     expect(r.level).toBe('A2-')
     expect(parseRecap('nothing')).toBe(null)

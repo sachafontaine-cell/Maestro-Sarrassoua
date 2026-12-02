@@ -5,7 +5,7 @@
 import { MISTAKE_TYPES, type MistakeType, type Word } from './model'
 
 export interface Seg { text: string; lang: 'es' | 'en' }
-export interface NoteMistake { type: MistakeType; said: string; fix: string; why: string; big: boolean; ask: boolean }
+export interface NoteMistake { type: MistakeType; said: string; fix: string; why: string; big: boolean; ask: boolean; en?: string; saidEn?: string }
 export interface Gloss { w: string; en: string; note?: string }
 export interface Notes { mistakes: NoteMistake[]; struggle: boolean; done: boolean; words: Word[]; gloss: Gloss[] }
 
@@ -116,7 +116,7 @@ export function parseNotes(all: string): Notes {
     const type = (MISTAKE_TYPES as string[]).includes(String(x.t ?? x.type)) ? (String(x.t ?? x.type) as MistakeType) : 'vocab'
     const fix = str(x.fix), said = str(x.said)
     if (!fix) continue
-    mistakes.push({ type, said, fix, why: str(x.why, 160), big: x.big === true, ask: x.ask === true })
+    mistakes.push({ type, said, fix, why: str(x.why, 160), big: x.big === true, ask: x.ask === true, ...(str(x.en) ? { en: str(x.en, 80) } : {}), ...(str(x.said_en) ? { saidEn: str(x.said_en, 80) } : {}) })
   }
   const words: Word[] = []
   for (const w of (Array.isArray(j.new) ? j.new : []) as Record<string, unknown>[]) {

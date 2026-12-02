@@ -10,7 +10,7 @@ import { norm } from '../lib/grade'
 import { go, open, overlays, route } from '../lib/nav'
 import { openTest } from '../lib/placement'
 import { CHALLENGES, CHALLENGE_INFO, challengeOf } from '../lib/challenge'
-import { Icon, Seg, Sheet, fmtDate } from '../ui'
+import { FixCard, Icon, Seg, Sheet, fmtDate } from '../ui'
 
 export function Progress() {
   const p = profile.use()
@@ -139,11 +139,7 @@ function History({ s }: { s: SessionRec }) {
       </div>
       {s.note && <p>{s.note}</p>}
       {s.fixes.map((f) => (
-        <div class="fix" style={{ alignSelf: 'stretch', maxWidth: 'none' }}>
-          {f.said && <span class="was">{f.said}</span>}
-          <span class="right">{f.fix}</span>
-          <span class="why">{TYPE_LABEL[f.type]}{f.why ? ` · ${f.why}` : ''}</span>
-        </div>
+        <FixCard f={f} typeLabel={TYPE_LABEL[f.type]} style={{ alignSelf: 'stretch', maxWidth: 'none' }} />
       ))}
       {s.words.length > 0 && <div class="words">{s.words.map((w) => <span class="word"><b>{w.es}</b> · {w.en}</span>)}</div>}
       {s.level && <p class="muted">Tutor’s level estimate that day: {s.level}</p>}

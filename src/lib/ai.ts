@@ -9,8 +9,8 @@ import { MODEL, usd } from './cost'
 import { uid } from './store'
 import type { Usage } from './model'
 import { GeminiError, flashModels, geminiStream, geminiTranscribe, isGeminiKey } from './gemini'
-import { makeEars } from './ears'
-import { useGeminiEars } from './speech'
+import { makeEars, usedBluetoothMic } from './ears'
+import { setBluetoothRisk, useGeminiEars } from './speech'
 
 export const provider = (key = settings.get().apiKey): 'gemini' | 'claude' => (isGeminiKey(key) ? 'gemini' : 'claude')
 
@@ -184,5 +184,5 @@ const ears = makeEars(async (wavB64, lang) => {
   try { return await geminiTranscribe(settings.get().apiKey!, wavB64, lang) } catch (e) { throw geminiError(e) }
 }, undefined, () => !settings.get().bluetoothMic)
 /** Picks the ears from the settings; called at start and whenever the settings change. */
-export function updateEars() { useGeminiEars(geminiHearing() ? ears : null) }
+export function updateEars() { useGeminiEars(geminiHearing() ? ears : null); setBluetoothRisk(usedBluetoothMic) }
 settings.subscribe(updateEars)

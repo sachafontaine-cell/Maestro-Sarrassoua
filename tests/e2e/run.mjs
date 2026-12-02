@@ -148,6 +148,8 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   await speakTurn(p, 'Ayer yo va al mercado')
   await p.getByText('Ayer fui al mercado', { exact: true }).first().waitFor()
   await p.getByText(/Verb forms · ir in the past/).first().waitFor()
+  await p.getByText('= Yesterday I went to the market').first().waitFor() // the fix in English
+  await p.getByText('(≈ “Yesterday I goes to the market”)').first().waitFor() // what I said, in English
   // The correction stays pinned (the mic waits) until "Got it".
   await p.getByRole('button', { name: 'Got it, continue' }).waitFor()
   expect(await p.getByRole('button', { name: 'Speak', exact: true }).count() === 0, 'mic waits for Got it')

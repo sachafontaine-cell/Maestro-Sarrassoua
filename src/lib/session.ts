@@ -15,7 +15,7 @@ import { glossCue, glossFor, parseGloss } from './gloss'
 import { CHALLENGE_INFO, challengeOf } from './challenge'
 import { AiError, call, type Msg } from './ai'
 import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
-import { listen, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
+import { bluetoothRisk, listen, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
@@ -204,7 +204,8 @@ async function hear(g: number): Promise<string> {
       // finished (and a little more), or the end of her sentence is cut.
       // Once per session, the first time it listens hands-free in the conversation: the commands.
       if (!hfHint && live.get()!.phase === 'talk') { hfHint = true; await speak([en(HF_HINT)], g) }
-      await whenQuiet(1500)
+      // Long pauses only if the car's Bluetooth mic may be used; with the phone's mic, snappy.
+      await whenQuiet(bluetoothRisk() ? 1500 : 450)
       alive(g)
       if (injected || paused) continue
       patch({ status: 'listening', interim: '' })
@@ -508,7 +509,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
     const q = new SpeakQueue((lang) => sayOpts(l.stage, lang, mult))
     q.onStart = () => { if (gen === g) patch({ status: 'speaking' }) }
     // Hands-free (often Bluetooth): her whole reply in one go, so nothing cuts between sentences.
-    const whole = l.handsFree
+    const whole = l.handsFree && bluetoothRisk()
     const parser = new ReplyParser((s) => {
       if (!whole) q.push(s.text, s.lang)
       patch((cur) => ({ bubbles: cur.bubbles.map((b) => (b.id === id ? { ...b, text: (b.text + ' ' + s.text).trim() } : b)) }))
@@ -519,7 +520,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
       alive(g)
       const { segs, notes } = parser.end()
       if (whole) {
-        const wait = 2500 - sinceMicClosed()
+        const wait = (bluetoothRisk() ? 2500 : 250) - sinceMicClosed()
         if (wait > 0) await new Promise((r) => setTimeout(r, wait))
         alive(g)
         for (const sg of segs) q.push(sg.text, sg.lang)
@@ -528,7 +529,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
       if (segs.length) { lastSay = segs; lastSayId = id }
       const corrections: Correction[] = notes.mistakes.map((m) => ({ ...m, revealed: !m.ask }))
       const now = Date.now()
-      const ms: Mistake[] = notes.mistakes.map((m) => ({ id: uid(), at: now, session: l.id, stage: l.stage, type: m.type, said: m.said, fix: m.fix, why: m.why, big: m.big }))
+      const ms: Mistake[] = notes.mistakes.map((m) => ({ id: uid(), at: now, session: l.id, stage: l.stage, type: m.type, said: m.said, fix: m.fix, why: m.why, big: m.big, ...(m.en ? { en: m.en } : {}), ...(m.saidEn ? { saidEn: m.saidEn } : {}) }))
       addMistakes(ms)
       patch((cur) => {
         // Corrections belong under the learner's last message.
@@ -640,7 +641,7 @@ export function parseRecap(text: string): { fixes: Fix[]; words: Word[]; cards: 
   let j: Record<string, unknown>
   try { j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) } catch { return null }
   const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).filter((x) => x && typeof x === 'object') : [])
-  const fixes = arr(j.fixes).map((f) => ({ type: isType(f.t) ? f.t : 'vocab' as MistakeType, said: s(f.said), fix: s(f.fix), why: s(f.why, 160) })).filter((f) => f.fix).slice(0, 3)
+  const fixes = arr(j.fixes).map((f) => ({ type: isType(f.t) ? f.t : 'vocab' as MistakeType, said: s(f.said), fix: s(f.fix), why: s(f.why, 160), ...(s(f.en) ? { en: s(f.en, 80) } : {}), ...(s(f.said_en) ? { saidEn: s(f.said_en, 80) } : {}) })).filter((f) => f.fix).slice(0, 3)
   const cards = arr(j.cards).map((c) => ({ cue: s(c.cue), answer: s(c.answer), alts: (Array.isArray(c.alts) ? c.alts : []).map((a: unknown) => s(a)).filter(Boolean).slice(0, 2), type: isType(c.t) ? c.t : 'vocab' as MistakeType })).filter((c) => c.cue && c.answer).slice(0, 6)
   const words = arr(j.words).map((w) => ({ es: s(w.es, 60), en: s(w.en, 60) })).filter((w) => w.es && w.en).slice(0, 3)
   return { fixes, words, cards, noteEn: s(j.note_en, 300), noteEs: s(j.note_es, 200), level: s(j.level, 4) || undefined }
@@ -651,7 +652,7 @@ export function localRecap(l: Pick<Live, 'mistakes' | 'words'>, _now: number): {
   const count = new Map<string, { m: Mistake; n: number }>()
   for (const m of l.mistakes) { const k = norm(m.fix); const c = count.get(k); count.set(k, { m, n: (c?.n ?? 0) + 1 }) }
   const top = [...count.values()].sort((a, b) => b.n - a.n || Number(b.m.big) - Number(a.m.big)).slice(0, 3).map((x) => x.m)
-  const fixes = top.map((m) => ({ type: m.type, said: m.said, fix: m.fix, why: m.why }))
+  const fixes = top.map((m) => ({ type: m.type, said: m.said, fix: m.fix, why: m.why, ...(m.en ? { en: m.en } : {}), ...(m.saidEn ? { saidEn: m.saidEn } : {}) }))
   const now = Date.now()
   const cs = [
     ...top.map((m) => newCard({ cue: m.said ? `Say it correctly: “${m.said}”` : m.why || 'Say it in Spanish', answer: m.fix, type: m.type, source: 'mistake' }, now)),

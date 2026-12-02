@@ -163,7 +163,7 @@ export async function geminiStream(key: string, system: string, msgs: GeminiMsg[
 }
 
 // ---- Ears: what the learner said, written down exactly (from a short WAV recording).
-const HEAR = `Transcribe this recording of a Spanish learner (native French speaker) speaking Spanish. Write exactly the words they said, in the language they said them: keep their grammar mistakes, wrong verb forms, and any French or English words exactly as spoken. Do not correct, translate, complete or add anything. Spanish spelling with accents. If there is no speech, or only noise, output nothing. Output only the transcription.`
+const HEAR = `Transcribe this recording of a Spanish learner (native French speaker) speaking Spanish. Write exactly the words they said, in the language they said them: keep their grammar mistakes, wrong verb forms, and any French or English words exactly as spoken. If they correct themselves or repeat a word, write BOTH versions in order (e.g. "al tienda, a la tienda"); never drop the second one. Do not correct, translate, complete or add anything. Spanish spelling with accents. If there is no speech, or only noise, output nothing. Output only the transcription.`
 
 export async function geminiTranscribe(key: string, wavB64: string, lang: string): Promise<string> {
   if (!modelsCache || modelsCache.key !== key || Date.now() - modelsCache.at > 6 * 3600000) {

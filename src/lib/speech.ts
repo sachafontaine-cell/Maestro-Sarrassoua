@@ -292,6 +292,11 @@ export function phoneListen(o: ListenOpts): Listening {
 
 /** Which ears: Gemini (records you, then writes down exactly what you said) or the phone's. */
 let geminiEars: ((o: ListenOpts) => Listening) | null = null
+/** Whether the mic in use may be the car's Bluetooth one (then pauses are longer). The phone's
+ *  own recognizer always uses the default mic, so it counts as a risk. */
+let btRisk: () => boolean = () => true
+export function setBluetoothRisk(fn: () => boolean) { btRisk = fn }
+export const bluetoothRisk = () => (geminiEars ? btRisk() : true)
 export function useGeminiEars(fn: ((o: ListenOpts) => Listening) | null) { geminiEars = fn }
 
 export function listen(o: ListenOpts): Listening {

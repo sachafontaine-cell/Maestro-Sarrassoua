@@ -291,3 +291,8 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .pinned { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto; }
 .pinned .fix { align-self: stretch; max-width: none; }
 .pinned .fix .right { font-size: 20px; }
+
+/* Corrections in English too */
+.fix .was-row { font-size: 14px; color: var(--muted); }
+.fix .was-row .en { text-decoration: none; font-style: italic; }
+.fix .en-fix { font-size: 15px; color: var(--text); font-style: italic; }

@@ -47,13 +47,18 @@ export const isBluetoothMic = (label: string) => /bluetooth|\bbt\b|headset|hands
  * With the phone's mic, the car stays in normal audio mode. Undefined = let the phone choose.
  */
 let micCache: string | undefined
+/** Was the last recording made with a Bluetooth mic? (Then Bluetooth needs time to switch back.)
+ *  Unknown until the first recording: assume yes, to be safe. */
+let bluetoothRisk = true
+export const usedBluetoothMic = () => bluetoothRisk
 export async function phoneMicId(): Promise<string | undefined> {
   try {
     const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput')
-    if (!list.some((d) => isBluetoothMic(d.label))) return undefined
+    if (!list.some((d) => isBluetoothMic(d.label))) { if (list.some((d) => d.label)) bluetoothRisk = false; return undefined }
     const own = list.find((d) => /speaker|built-?in|phone|bottom|internal/i.test(d.label) && !isBluetoothMic(d.label))
       ?? list.find((d) => d.deviceId !== 'default' && d.deviceId !== 'communications' && d.label && !isBluetoothMic(d.label))
     micCache = own?.deviceId ?? micCache
+    bluetoothRisk = !own
     return own?.deviceId
   } catch { return micCache }
 }
@@ -83,6 +88,7 @@ export function makeEars(transcribe: (wavBase64: string, lang: string) => Promis
       let stream: MediaStream
       try {
         const deviceId = avoidBluetooth() ? await phoneMicId() : undefined
+        if (!avoidBluetooth()) bluetoothRisk = true
         stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } })
       } catch (e) {
         settled = true

@@ -80,9 +80,12 @@ export interface Mistake {
   fix: string
   why: string
   big: boolean
+  en?: string
+  saidEn?: string
 }
 
-export interface Fix { type: MistakeType; said: string; fix: string; why: string }
+/** en: the English meaning of the fix; saidEn: what the learner's words meant (or sounded like). */
+export interface Fix { type: MistakeType; said: string; fix: string; why: string; en?: string; saidEn?: string }
 export interface Word { es: string; en: string }
 
 export interface SessionRec {
