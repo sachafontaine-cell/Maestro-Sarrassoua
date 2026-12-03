@@ -165,7 +165,8 @@ export async function geminiStream(key: string, system: string, msgs: GeminiMsg[
 // ---- Ears: what the learner said, written down exactly (from a short WAV recording).
 const HEAR = `Transcribe this recording of a Spanish learner (native French speaker) speaking Spanish. Write exactly the words they said, in the language they said them: keep their grammar mistakes, wrong verb forms, and any French or English words exactly as spoken. If they correct themselves or repeat a word, write BOTH versions in order (e.g. "al tienda, a la tienda"); never drop the second one. Do not correct, translate, complete or add anything. Spanish spelling with accents. If there is no speech, or only noise, output nothing. Output only the transcription.`
 
-export async function geminiTranscribe(key: string, wavB64: string, lang: string): Promise<string> {
+/** One short audio request (a WAV and an instruction) to the fastest available Flash model. */
+async function geminiAudio(key: string, prompt: string, wavB64: string, o: { json?: boolean; maxTokens?: number } = {}): Promise<string> {
   if (!modelsCache || modelsCache.key !== key || Date.now() - modelsCache.at > 6 * 3600000) {
     try { modelsCache = { key, list: await flashModels(key), at: Date.now() } } catch { /* use what we have */ }
   }
@@ -174,7 +175,7 @@ export async function geminiTranscribe(key: string, wavB64: string, lang: string
   const order = [...all.filter((m) => /lite/.test(m)), ...modelOrder(settings.get().geminiModel, all).filter((m) => !/lite/.test(m))]
     .filter((m) => (busyUntil.get(m) ?? 0) < Date.now()).slice(0, 4)
   if (!order.length) order.push(settings.get().geminiModel ?? 'gemini-flash-latest')
-  const contents = [{ role: 'user', parts: [{ text: `${HEAR}\nAccent: ${lang}.` }, { inlineData: { mimeType: 'audio/wav', data: wavB64 } }] }]
+  const contents = [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: 'audio/wav', data: wavB64 } }] }]
   const think = (m: string) => (/^gemini-2\.5/.test(m) ? { thinkingBudget: 0 } : /^gemini-[3-9]/.test(m) ? { thinkingLevel: 'low' } : undefined)
   let last: unknown
   for (const model of order) {
@@ -182,7 +183,7 @@ export async function geminiTranscribe(key: string, wavB64: string, lang: string
     const timer = setTimeout(() => ctrl.abort(), 20000)
     try {
       const t = think(model)
-      const body = JSON.stringify({ contents, generationConfig: { maxOutputTokens: 400, temperature: 0, ...(t ? { thinkingConfig: t } : {}) } })
+      const body = JSON.stringify({ contents, generationConfig: { maxOutputTokens: o.maxTokens ?? 400, temperature: 0, ...(o.json ? { responseMimeType: 'application/json' } : {}), ...(t ? { thinkingConfig: t } : {}) } })
       const r = await fetch(`${API}/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, signal: ctrl.signal })
       if (!r.ok) {
         const f = await failure(r, model, false)
@@ -197,4 +198,21 @@ export async function geminiTranscribe(key: string, wavB64: string, lang: string
     } finally { clearTimeout(timer) }
   }
   throw last instanceof GeminiError ? last : new GeminiError('Gemini couldn’t hear that. Try again, or type it.', 0, true)
+}
+
+export const geminiTranscribe = (key: string, wavB64: string, lang: string) => geminiAudio(key, `${HEAR}\nAccent: ${lang}.`, wavB64)
+
+// ---- Pronunciation: did the target sound come out right? (Explicit feedback on one sound.)
+export interface PronResult { ok: boolean; heard: string; tip: string }
+export async function geminiJudgePron(key: string, wavB64: string, word: string, sound: string, tip: string): Promise<PronResult> {
+  const prompt = `You are a Spanish pronunciation coach (Latin American Spanish). The learner, a native French speaker, tried to say the Spanish word "${word}" to practise this sound: ${sound} (${tip}). Listen carefully to the recording and judge ONLY that sound, and whether the word is recognisable. A foreign accent elsewhere is fine. Be honest: if that sound came out French-like or wrong, it is not ok. If there is no speech, ok is false and heard is empty.
+Output ONLY JSON: {"ok":true,"heard":"how the word sounded, in Spanish letters","tip":"if not ok: one short, concrete English tip on that sound (max 12 words); else empty"}`
+  const text = await geminiAudio(key, prompt, wavB64, { json: true, maxTokens: 200 })
+  return parsePron(text)
+}
+export function parsePron(text: string): PronResult {
+  try {
+    const j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as Record<string, unknown>
+    return { ok: j.ok === true, heard: typeof j.heard === 'string' ? j.heard.slice(0, 60) : '', tip: typeof j.tip === 'string' ? j.tip.slice(0, 140) : '' }
+  } catch { return { ok: false, heard: '', tip: '' } }
 }

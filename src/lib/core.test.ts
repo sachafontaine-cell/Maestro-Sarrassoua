@@ -359,3 +359,59 @@ describe('useful phrases', () => {
     }
   })
 })
+
+import { SOUNDS, soundOfTheDay, recordTry, pronSummary } from './pron'
+import { parsePron } from './gemini'
+import { howFar, weekKey } from './howfar'
+import type { SessionRec as SR, Mistake as MK } from './model'
+
+describe('sound of the day', () => {
+  it('starts with sounds never practised, then the weakest and least recent', () => {
+    expect(soundOfTheDay({}).id).toBe(SOUNDS[0].id)
+    const now = 100 * DAY
+    const all = Object.fromEntries(SOUNDS.map((s) => [s.id, { tries: 10, ok: 9, last: now - DAY }]))
+    all.j = { tries: 10, ok: 3, last: now - DAY }
+    expect(soundOfTheDay(all, now).id).toBe('j')
+    all.j = { tries: 10, ok: 9, last: now - DAY }
+    all.u = { tries: 10, ok: 9, last: now - 12 * DAY } // same rate, longer ago
+    expect(soundOfTheDay(all, now).id).toBe('u')
+  })
+  it('records tries and sums them up; reads the judge’s JSON safely', () => {
+    let pron = recordTry({}, 'rr', true, 5)
+    pron = recordTry({ pron }, 'rr', false, 6)
+    expect(pron.rr).toEqual({ tries: 2, ok: 1, last: 6 })
+    expect(pronSummary(pron)[0].rate).toBe(0.5)
+    expect(parsePron('```json\n{"ok":true,"heard":"perro","tip":""}\n```')).toEqual({ ok: true, heard: 'perro', tip: '' })
+    expect(parsePron('nonsense').ok).toBe(false)
+    for (const s of SOUNDS) expect(s.words.length, s.id).toBe(3)
+  })
+})
+
+describe('how far you’ve come', () => {
+  const rec = (id: string, at: number, turns: number, myWords: number): SR => ({ id, at, stage: 1, scenario: 'kitchen', handsFree: false, minutes: 12, turns, myWords, tutorWords: 100, reviewed: 4, reviewOk: 2, mistakes: 0, big: 0, asks: 0, fixes: [], words: [], completed: true })
+  const mk = (session: string, big = false): MK => ({ id: session + Math.random(), at: 0, session, stage: 1, type: 'gender', said: 'el', fix: 'la', why: '', big })
+  const now = 60 * DAY
+  it('needs enough sessions to compare fairly', () => {
+    expect(howFar([rec('a', now - DAY, 10, 30)], [], now)).toBeNull()
+  })
+  it('compares the last 2 weeks with a month earlier', () => {
+    const ss = [rec('o1', now - 35 * DAY, 10, 25), rec('o2', now - 33 * DAY, 10, 25), rec('n1', now - 3 * DAY, 10, 45), rec('n2', now - 2 * DAY, 10, 45), rec('n3', now - DAY, 10, 45)]
+    const ms = [...Array(6)].map(() => mk('o1')).concat([mk('n1')])
+    const f = howFar(ss, ms, now)!
+    expect(f.baseline).toBe('a month ago')
+    expect(f.rows[0]).toMatchObject({ label: 'Words per answer', then: '2.5', now: '4.5', better: true })
+    expect(f.rows[2]).toMatchObject({ label: 'Slips per 10 answers', better: true })
+    expect(f.mostImproved).toBe('gender')
+    expect(f.headline).toBe('Words per answer: 2.5 → 4.5')
+  })
+  it('early on: next to your first sessions', () => {
+    const ss = [rec('a', now - 20 * DAY, 10, 20), rec('b', now - 19 * DAY, 10, 20), rec('c', now - 18 * DAY, 10, 20), rec('n1', now - 3 * DAY, 10, 21), rec('n2', now - 2 * DAY, 10, 21), rec('n3', now - DAY, 10, 21)]
+    const f = howFar(ss, [], now)!
+    expect(f.baseline).toBe('your first sessions')
+    expect(f.rows[0].better).toBeNull() // 2.0 → 2.1: about the same
+  })
+  it('one note per week (Monday key)', () => {
+    expect(weekKey(new Date(2026, 11, 3).getTime())).toBe('2026-11-30') // a Thursday
+    expect(weekKey(new Date(2026, 11, 7).getTime())).toBe('2026-12-07') // a Monday
+  })
+})

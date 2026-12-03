@@ -8,6 +8,7 @@ import { startSession } from '../lib/session'
 import { Fleur, Icon, Sheet } from '../ui'
 import { useEffect } from 'preact/hooks'
 import { URGENT_TEXT, urgency } from '../lib/reminders'
+import { howFar, weekKey } from '../lib/howfar'
 
 export function Home() {
   const p = profile.use()
@@ -25,6 +26,8 @@ export function Home() {
   const days = streak(list, now)
   // Keep today's pick for the whole day.
   useEffect(() => { if (today.fresh) setProfile({ today: { date: dayKey(now), stage: p.stage, scenario: today.id } }) }, [today.id, today.fresh])
+  // Once a week: your progress note (the details live in Progress).
+  const far = p.weekSeen === weekKey(now) ? null : howFar(list, ms, now)
   const who = p.stage === 1 ? 'Rosa · Mexico City' : `Catalina · ${REGIONS[s.region].city}`
 
   const start = (handsFree: boolean) => {
@@ -46,6 +49,14 @@ export function Home() {
         <button class="banner press" onClick={() => { setProfile({ unlockSeen: true }); go('progress', 'stage') }}>
           <span class="avatar">C</span>
           <span class="grow"><b>Stage 2 is unlocked</b><br /><span class="muted">You’re ready for Catalina, your Colombian friend.</span></span>
+          <Icon.chev />
+        </button>
+      )}
+
+      {far && (
+        <button class="banner press" onClick={() => { setProfile({ weekSeen: weekKey(now) }); go('progress', 'far') }}>
+          <Icon.chart />
+          <span class="grow"><b>How far you’ve come</b><br /><span class="muted">{far.headline}</span></span>
           <Icon.chev />
         </button>
       )}

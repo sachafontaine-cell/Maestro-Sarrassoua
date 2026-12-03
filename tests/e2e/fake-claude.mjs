@@ -70,6 +70,13 @@ export async function fakeClaude(page, opts = {}) {
     if (/:generateContent$/.test(url.pathname)) {
       const b = req.postDataJSON()
       if (b.contents?.[0]?.parts?.some((x) => x.inlineData)) {
+        // Pronunciation check: answer from page.pron (a queue of true / false).
+        if (/pronunciation coach/.test(b.contents[0].parts[0].text)) {
+          page.judged = (page.judged ?? 0) + 1
+          const ok = (page.pron ?? []).shift() ?? true
+          const out = JSON.stringify({ ok, heard: ok ? 'perro' : 'pero', tip: ok ? '' : 'Roll it longer: trill the tongue tip.' })
+          return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: out }] } }] }) })
+        }
         page.heardAudio = (page.heardAudio ?? 0) + 1
         return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: (page.heard ?? []).shift() ?? '' }] } }] }) })
       }

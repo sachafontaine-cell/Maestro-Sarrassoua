@@ -1,5 +1,5 @@
-// A practice session (about 12 minutes): 1. spaced review (up to 2 min), 2. role-play with the
-// tutor, opened by 3 useful phrases, 3. recap (top 3 fixes, written and read aloud, added to the
+// A practice session (about 12 minutes): 1. spaced review (up to 2 min), then once a day the
+// sound of the day (about 1 min), 2. role-play with the tutor, opened by 3 useful phrases, 3. recap (top 3 fixes, written and read aloud, added to the
 // review list).
 // Tap-to-talk by default; hands-free listens by itself after the tutor speaks.
 import { createStore, uid } from './store'
@@ -14,9 +14,10 @@ import { command, RATE_STEP, type Command } from './commands'
 import { ReplyParser, type Gloss, type NoteMistake, type Seg } from './reply'
 import { glossCue, glossFor, parseGloss } from './gloss'
 import { CHALLENGE_INFO, challengeOf } from './challenge'
-import { AiError, call, type Msg } from './ai'
+import { AiError, call, geminiHearing, listenPron, type Msg, type PronListening } from './ai'
+import { recordTry, soundOfTheDay, SOUNDS } from './pron'
 import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
-import { bluetoothRisk, listen, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
+import { bluetoothRisk, canListen, listen, voicesFor, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
@@ -29,7 +30,7 @@ export const END_MS = 11 * 60000
 /** New review items a session may add: the 2-minute review must keep up with them. */
 export const MAX_NEW_CARDS = 5
 
-export type Phase = 'review' | 'talk' | 'recap' | 'done'
+export type Phase = 'review' | 'sound' | 'talk' | 'recap' | 'done'
 export type Status = 'idle' | 'waiting' | 'listening' | 'thinking' | 'speaking' | 'paused'
 
 export interface Correction extends NoteMistake { revealed: boolean }
@@ -64,6 +65,8 @@ export interface Live {
   pinned: Correction[]
   /** Waiting for "Got it" (a correction) or "Next" (a missed review item). */
   awaitingAck?: 'correction' | 'review'
+  /** Sound of the day: which sound, which word, and how each word went (first try). */
+  sound?: { id: string; word: number; results: (boolean | undefined)[]; tip?: string; heard?: string; again?: boolean }
   recap?: Recap
 }
 
@@ -135,13 +138,19 @@ async function run(g: number) {
     const l = live.get()!
     if (l.phase === 'review') await reviewLoop(g)
     alive(g)
-    if (live.get()!.phase === 'talk') await talkLoop(g)
-    alive(g)
-    if (live.get()!.phase === 'recap') await recapPhase(g)
+    await afterReview(g)
   } catch (e) {
     if (e instanceof Stop) return
     patch({ error: { msg: e instanceof Error ? e.message : 'Something went wrong.' }, status: 'idle' })
   }
+}
+/** Sound of the day (once a day), the conversation, the recap. */
+async function afterReview(g: number) {
+  if (live.get()!.phase === 'talk' && soundDue()) await soundLoop(g)
+  alive(g)
+  if (live.get()!.phase === 'talk') await talkLoop(g)
+  alive(g)
+  if (live.get()!.phase === 'recap') await recapPhase(g)
 }
 
 /** Leaves the session screen: stops everything; what was done is kept. */
@@ -152,6 +161,8 @@ export function endQuietly() {
   stopSpeaking()
   mic?.cancel()
   mic = null
+  pronMic?.cancel()
+  pronMic = null
   waiter = null
   paused = null
   injected = null
@@ -171,6 +182,8 @@ export function finishNow() {
   stopSpeaking()
   mic?.cancel()
   mic = null
+  pronMic?.cancel()
+  pronMic = null
   waiter = null
   paused = null
   acker = null
@@ -252,6 +265,8 @@ export function micTap() {
   const l = live.get()
   if (!l) return
   if (l.status === 'paused') { resume(); return }
+  if (pronMic) { pronMic.stop(); return }
+  if (l.phase === 'sound') { if (l.status === 'speaking') stopSpeaking(); return }
   if (mic) { mic.stop(); return }
   if (l.status === 'speaking') stopSpeaking()
   if (l.handsFree) return
@@ -297,7 +312,7 @@ export function setHandsFree(on: boolean) {
 }
 
 export function pause(stopNow = true) {
-  if (stopNow) { stopSpeaking(); mic?.cancel(); mic = null }
+  if (stopNow) { stopSpeaking(); mic?.cancel(); mic = null; pronMic?.cancel() }
   if (!paused) {
     let resolve!: () => void
     const promise = new Promise<void>((r) => { resolve = r })
@@ -329,7 +344,9 @@ export function showAnswer() {
 /** The Repeat button: same as saying "repite". */
 export function repeatLast() {
   const l = live.get()
-  if (!l || (l.phase !== 'review' && l.phase !== 'talk')) return
+  if (!l) return
+  if (l.phase === 'sound') { pronRepeat = true; stopSpeaking(); pronMic?.cancel(); return }
+  if (l.phase !== 'review' && l.phase !== 'talk') return
   injected = 'repite'
   if (l.status === 'speaking') stopSpeaking()
   if (mic) { mic.cancel(); mic = null }
@@ -445,9 +462,90 @@ export function skipReview() {
   if (!l || l.phase !== 'review') return
   const g = ++gen
   stopSpeaking(); mic?.cancel(); mic = null; waiter = null
+  patch({ phase: 'talk', status: 'idle', awaitingAck: undefined })
+  void (async () => { try { await afterReview(g) } catch (e) { if (!(e instanceof Stop)) patch({ error: { msg: e instanceof Error ? e.message : 'Something went wrong.' }, status: 'idle' }) } })()
+}
+
+// ---------------- Sound of the day (about a minute, once a day)
+// One sound that's hard for French speakers: a tip, each word modelled in two voices, then you
+// say it and get a clear yes / not yet on that sound (Gemini listens to the recording itself).
+
+let pronMic: PronListening | null = null
+let pronRepeat = false
+
+/** Not yet practised today, and something can listen. */
+function soundDue(now = Date.now()): boolean {
+  if (!geminiHearing() && !canListen()) return false
+  const today = dayKey(now)
+  return !Object.values(profile.get().pron ?? {}).some((x) => dayKey(x.last) === today)
+}
+
+/** The word, in the usual voice then (if the phone has one) a second voice. */
+function modelWord(word: string, g: number): Promise<void> {
+  alive(g)
+  const l = live.get()!
+  patch({ status: 'speaking' })
+  const o = sayOpts(l.stage, 'es')
+  const other = voicesFor(stageLang(l.stage)).find((v) => v.name !== o.voice?.name)
+  const q = new SpeakQueue(() => o)
+  q.push(word, 'es')
+  const q2 = new SpeakQueue(() => ({ ...o, voice: other ?? o.voice, rate: other ? o.rate : o.rate * 0.85 }))
+  return q.drain().then(() => { alive(g); q2.push(word, 'es'); return q2.drain() }).then(() => alive(g))
+}
+
+async function soundLoop(g: number) {
+  const s = soundOfTheDay(profile.get().pron)
+  patch({ phase: 'sound', sound: { id: s.id, word: 0, results: [] } })
+  await speak([en(`Sound of the day. ${s.tip}`)], g)
+  for (let i = 0; i < s.words.length; i++) {
+    const [word] = s.words[i]
+    patch((cur) => ({ sound: { ...cur.sound!, word: i, tip: undefined, heard: undefined, again: false } }))
+    let first: boolean | undefined
+    for (let attempt = 0; attempt < 2; ) {
+      alive(g)
+      await waitIfPaused(g)
+      pronRepeat = false
+      await modelWord(word, g)
+      if (live.get()!.handsFree) await whenQuiet(bluetoothRisk() ? 1500 : 450)
+      else await whenQuiet(250)
+      alive(g)
+      await waitIfPaused(g)
+      patch({ status: 'listening', interim: '' })
+      const m = listenPron(word, s.label, s.tip, stageLang(live.get()!.stage))
+      pronMic = m
+      let r: Awaited<PronListening['result']>
+      try { r = await m.result } catch (e) {
+        pronMic = null; noteMicClosed()
+        if (e instanceof MicError) { await micFailed(e, g); continue }
+        // The AI is busy or offline: don't hold up the session for this.
+        patch({ status: 'idle' }); await speak([en('The sound check isn’t available right now. On to the conversation.')], g)
+        patch({ phase: 'talk', sound: undefined }); return
+      } finally { if (pronMic === m) pronMic = null; noteMicClosed() }
+      alive(g)
+      if (pronRepeat || paused) continue // "Hear it" again, or paused: same attempt
+      if (!r) { attempt++; if (attempt < 2) await speak([es('Otra vez.')], g); continue }
+      if (first === undefined) { first = r.ok; setProfile({ pron: recordTry(profile.get(), s.id, r.ok) }) }
+      patch((cur) => ({ sound: { ...cur.sound!, results: Object.assign([...cur.sound!.results], { [i]: first }), heard: r.heard, tip: r.ok ? undefined : r.tip || s.tip, again: !r.ok && attempt === 0 } }))
+      if (r.ok) { await speak([es('¡Eso!')], g); break }
+      attempt++
+      await speak([es('Casi.'), en(r.tip || 'Listen again.')], g)
+    }
+  }
+  const ok = live.get()!.sound!.results.filter(Boolean).length
+  await speak([es(ok === s.words.length ? '¡Perfecto!' : ok ? '¡Bien!' : 'Mañana otra vez.'), en(`${ok} of ${s.words.length}. Now, the conversation.`)], g)
+  patch({ phase: 'talk', status: 'idle' })
+}
+
+/** Skip the sound of the day (button). It comes back tomorrow. */
+export function skipSound() {
+  const l = live.get()
+  if (!l || l.phase !== 'sound') return
+  const g = ++gen
+  stopSpeaking(); pronMic?.cancel(); pronMic = null; mic?.cancel(); mic = null; waiter = null
   patch({ phase: 'talk', status: 'idle' })
   void (async () => { try { await talkLoop(g); alive(g); if (live.get()?.phase === 'recap') await recapPhase(g) } catch (e) { if (!(e instanceof Stop)) patch({ error: { msg: e instanceof Error ? e.message : 'Something went wrong.' }, status: 'idle' }) } })()
 }
+export const soundInfo = (id?: string) => SOUNDS.find((x) => x.id === id)
 
 function finishFromLoop() {
   // Called from inside a loop: let finishNow take over with a fresh generation.

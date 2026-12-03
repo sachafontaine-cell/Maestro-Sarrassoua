@@ -1,7 +1,7 @@
-// The session: review, then the conversation, then the recap. Tap-to-talk with the big gold
+// The session: review, the sound of the day, then the conversation, then the recap. Tap-to-talk with the big gold
 // mic (thumb reach), or hands-free: three big buttons and nothing to read.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, ack, listenFix, live, lookup, micTap, sayText, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
+import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, ack, listenFix, live, lookup, micTap, sayText, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, skipSound, soundInfo, cancelListening, type Bubble, type Live } from '../lib/session'
 import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
@@ -45,7 +45,7 @@ function SessionBar({ l, dark }: { l: Live; dark?: boolean }) {
   const done = l.phase === 'recap' || l.phase === 'done'
   const pct = done ? 1 : Math.min(0.97, (Date.now() - l.startedAt) / TOTAL_MS)
   const mins = Math.min(total, Math.floor((Date.now() - l.startedAt) / 60000))
-  const step = l.phase === 'review' ? 'Review' : 'Talk'
+  const step = l.phase === 'review' ? 'Review' : l.phase === 'sound' ? 'Sound' : 'Talk'
   return (
     <div class={`sessbar${dark ? ' dark' : ''}`} role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={mins} aria-valuetext={`${step}, ${mins} of ${total} minutes`}>
       <span class="step">{done ? 'Recap' : step}</span>
@@ -69,7 +69,7 @@ function Screen({ l }: { l: Live }) {
         <SessionBar l={l} />
         {!ended && <button class="pill press" aria-label="Switch to hands-free" onClick={() => setHandsFree(true)}><Icon.car />Hands-free</button>}
       </header>
-      {l.phase === 'review' ? <Review l={l} /> : ended ? <RecapView l={l} /> : <Chat l={l} />}
+      {l.phase === 'review' ? <Review l={l} /> : l.phase === 'sound' ? <SoundCard l={l} /> : ended ? <RecapView l={l} /> : <Chat l={l} />}
       {!ended && <Dock l={l} />}
     </div>
   )
@@ -97,6 +97,33 @@ function Review({ l }: { l: Live }) {
       <ErrorBox l={l} />
       {it && !l.review.shown && <button class="link press" style={{ alignSelf: 'center' }} onClick={showAnswer}>I don’t know: show the answer</button>}
       <button class="link press" style={{ alignSelf: 'center' }} onClick={skipReview}>Skip to the conversation</button>
+    </div>
+  )
+}
+
+/** Sound of the day: the tip, the 3 words (modelled in two voices), a clear yes / not yet on each. */
+function SoundCard({ l }: { l: Live }) {
+  const s = soundInfo(l.sound?.id)
+  if (!s || !l.sound) return null
+  const cur = l.sound
+  return (
+    <div class="chat">
+      <p class="scene"><span>Sound of the day · {s.label}</span><span>Listen, then say each word.</span></p>
+      <section class="card soundcard" aria-live="polite">
+        <p class="tip">{s.tip}</p>
+        <ol class="soundwords">
+          {s.words.map(([es, en], i) => (
+            <li class={i === cur.word ? 'on' : ''}>
+              <button class="press" onClick={() => sayText(es)} aria-label={`Hear ${es}`}><Icon.speaker /></button>
+              <b lang="es">{es}</b><span class="muted">{en}</span>
+              {cur.results[i] === true ? <span class="chip ok"><Icon.check />¡Eso!</span> : cur.results[i] === false ? <span class="chip gold">Not yet</span> : null}
+            </li>
+          ))}
+        </ol>
+        {cur.tip && <p class="soundfix"><b>{cur.heard ? `Heard “${cur.heard}”. ` : ''}</b>{cur.tip}{cur.again ? ' Try once more.' : ''}</p>}
+      </section>
+      <ErrorBox l={l} />
+      <button class="link press" style={{ alignSelf: 'center' }} onClick={skipSound}>Skip to the conversation</button>
     </div>
   )
 }
@@ -242,7 +269,25 @@ function SayIt({ fix }: { fix: string }) {
 
 function Dock({ l }: { l: Live }) {
   if (l.awaitingAck) return <AckPanel l={l} />
+  if (l.phase === 'sound') return <SoundDock l={l} />
   return <TalkDock l={l} />
+}
+
+function SoundDock({ l }: { l: Live }) {
+  const listening = l.status === 'listening'
+  const st = l.status === 'paused' ? 'Paused' : listening ? (l.interim === '…' ? 'Checking…' : 'Your turn: say the word') : l.status === 'speaking' ? 'Listen…' : ''
+  return (
+    <footer class="dock">
+      <span class="status" role="status">{st}</span>
+      <div class="dockrow">
+        <span class="side" />
+        {l.status === 'paused'
+          ? <button class="mic press" aria-label="Resume" onClick={resume}><Icon.play /></button>
+          : <button class={`mic press${listening ? ' on' : ''}`} aria-label={listening ? 'Done' : 'Speak'} disabled={!listening && l.status !== 'speaking'} onClick={micTap}>{listening ? <Icon.stop /> : <Icon.mic />}</button>}
+        <button class="side press" aria-label="Hear it again" onClick={repeatLast}><Icon.repeat />Again</button>
+      </div>
+    </footer>
+  )
 }
 
 function TalkDock({ l }: { l: Live }) {

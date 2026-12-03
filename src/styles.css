@@ -194,6 +194,15 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .reviewcard { padding: 22px 18px; display: flex; flex-direction: column; gap: 12px; text-align: center; border-radius: 22px; margin-top: 8px; }
 .reviewcard .cue { font-family: var(--serif); font-size: 26px; line-height: 1.2; }
 .reviewcard .answer { font-size: 20px; font-weight: 700; }
+.soundcard { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 22px; margin-top: 8px; }
+.soundcard .tip { line-height: 1.45; }
+.soundwords { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.soundwords li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; border: 1px solid transparent; }
+.soundwords li.on { border-color: var(--gold); }
+.soundwords li b { font-family: var(--serif); font-size: 22px; font-weight: 400; }
+.soundwords li .chip { margin-left: auto; }
+.soundwords li button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 0; color: inherit; }
+.soundfix { font-size: 15px; line-height: 1.4; }
 .verdict { align-self: center; }
 
 .recap { display: flex; flex-direction: column; gap: 12px; }
@@ -310,3 +319,10 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 /* Say the correction yourself */
 .sayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sayit .btn { flex: 0 0 auto; }
+
+/* How far you've come */
+.farrow { display: grid; grid-template-columns: 1fr 56px 64px; gap: 8px; align-items: baseline; }
+.farrow > :nth-child(n+2) { text-align: right; }
+.farrow.head { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.farrow .up { color: var(--success); }
+.farrow .down { color: var(--gold-text); }

@@ -1,5 +1,5 @@
 // Progress: level and stage (the one place the stage is switched, and the placement test),
-// mistakes by type, words learned, and session history.
+// how far you've come, mistakes by type, sounds, words learned, and session history.
 import { useEffect } from 'preact/hooks'
 import { cards, mistakes, profile, sessions, setProfile } from '../lib/data'
 import { scenario as getScenario, STAGES } from '../lib/curriculum'
@@ -11,6 +11,8 @@ import { go, open, overlays, route } from '../lib/nav'
 import { openTest } from '../lib/placement'
 import { CHALLENGES, CHALLENGE_INFO, challengeOf } from '../lib/challenge'
 import { FixCard, Icon, Seg, Sheet, fmtDate } from '../ui'
+import { howFar, weekKey } from '../lib/howfar'
+import { pronSummary } from '../lib/pron'
 
 export function Progress() {
   const p = profile.use()
@@ -24,6 +26,10 @@ export function Progress() {
   const lv = levelProgress(p.level)
   const list = Object.values(ss).sort((a, b) => b.at - a.at)
   const done = list.filter((s) => s.completed)
+  const far = howFar(list, ms, now)
+  // Seen here: the weekly note on Home has done its job.
+  useEffect(() => { if (far && p.weekSeen !== weekKey(now)) setProfile({ weekSeen: weekKey(now) }) }, [!!far])
+  const sounds = pronSummary(p.pron)
 
   // Mistakes by type, last 30 days (and the 30 before, for the trend).
   const recent = ms.filter((m) => now - m.at < 30 * DAY)
@@ -68,6 +74,24 @@ export function Progress() {
         </p>
       </section>
 
+      <section class="section" id="far" aria-label="How far you’ve come">
+        <span class="label">How far you’ve come · last 2 weeks vs {far?.baseline ?? 'earlier'}</span>
+        {far ? (
+          <div class="card card-pad stack">
+            <div class="farrow head"><span /><span>Then</span><span>Now</span></div>
+            {far.rows.map((r) => (
+              <div class="farrow">
+                <span>{r.label}</span>
+                <span class="num muted">{r.then}</span>
+                <b class={`num ${r.better === true ? 'up' : r.better === false ? 'down' : ''}`}>{r.now}{r.better === true ? ' ↑' : r.better === false ? ' ↓' : ''}</b>
+              </div>
+            ))}
+            {far.mostImproved && <p class="muted small">Biggest drop in mistakes: {TYPE_LABEL[far.mostImproved].toLowerCase()}.</p>}
+            <p class="muted small">↑ better · ↓ worse · no arrow: about the same. Slips can rise for a while as the challenge rises: that’s normal.</p>
+          </div>
+        ) : <p class="setnote">After about two weeks of practice, your last two weeks show here next to your first sessions (later: next to a month earlier).</p>}
+      </section>
+
       <section class="section" aria-label="Mistakes by type">
         <span class="label">Mistakes by type · last 30 days</span>
         <div class="card card-pad stack">
@@ -90,6 +114,22 @@ export function Progress() {
           </div>
         )}
       </section>
+
+      {sounds.length > 0 && (
+        <section class="section" aria-label="Sounds">
+          <span class="label">Sounds · right on the first try</span>
+          <div class="card card-pad stack">
+            {sounds.map((x) => (
+              <div class="typerow">
+                <span>{x.sound.label}</span>
+                <div class="bar"><span style={{ width: `${Math.max(4, x.rate * 100)}%` }} /></div>
+                <b class="num">{Math.round(x.rate * 100)}%</b>
+              </div>
+            ))}
+          </div>
+          <p class="setnote">One sound a day at the start of a session, your weakest coming back most.</p>
+        </section>
+      )}
 
       <section class="section" aria-label="Words learned">
         <span class="label">Words and phrases</span>

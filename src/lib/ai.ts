@@ -8,9 +8,10 @@ import { addUsage, setSettings, settings } from './data'
 import { MODEL, usd } from './cost'
 import { uid } from './store'
 import type { Usage } from './model'
-import { GeminiError, flashModels, geminiStream, geminiTranscribe, isGeminiKey } from './gemini'
+import { GeminiError, flashModels, geminiJudgePron, geminiStream, geminiTranscribe, isGeminiKey, parsePron, type PronResult } from './gemini'
 import { makeEars, usedBluetoothMic } from './ears'
-import { setBluetoothRisk, useGeminiEars } from './speech'
+import { phoneListen, setBluetoothRisk, useGeminiEars, type Listening } from './speech'
+import { grade } from './grade'
 
 export const provider = (key = settings.get().apiKey): 'gemini' | 'claude' => (isGeminiKey(key) ? 'gemini' : 'claude')
 
@@ -186,3 +187,24 @@ const ears = makeEars(async (wavB64, lang) => {
 /** Picks the ears from the settings; called at start and whenever the settings change. */
 export function updateEars() { useGeminiEars(geminiHearing() ? ears : null); setBluetoothRisk(usedBluetoothMic) }
 settings.subscribe(updateEars)
+
+// ---- Pronunciation check (Sound of the day). With Gemini hearing, Gemini listens to the
+// recording itself and judges the one sound; otherwise the phone's recognizer must hear the
+// exact word (a rougher check: a wrong sound often turns into another word).
+let pronTarget = { word: '', sound: '', tip: '' }
+const pronEars = makeEars(async (wavB64) => {
+  try { return JSON.stringify(await geminiJudgePron(settings.get().apiKey!, wavB64, pronTarget.word, pronTarget.sound, pronTarget.tip)) } catch (e) { throw geminiError(e) }
+}, undefined, () => !settings.get().bluetoothMic)
+
+export interface PronListening { result: Promise<PronResult | null>; stop(): void; cancel(): void }
+export function listenPron(word: string, sound: string, tip: string, lang: string, onSpeech?: () => void): PronListening {
+  const byGemini = geminiHearing()
+  pronTarget = { word, sound, tip }
+  const l: Listening = byGemini ? pronEars({ lang, untilStopped: false, onSpeech }) : phoneListen({ lang, untilStopped: false, onSpeech })
+  const result = l.result.then((text): PronResult | null => {
+    if (!text) return null
+    if (byGemini) return parsePron(text)
+    return { ok: grade(text, word, [], 'strict') === 'right', heard: text, tip: '' }
+  })
+  return { result, stop: () => l.stop(), cancel: () => l.cancel() }
+}

@@ -64,6 +64,10 @@ export interface Profile {
   placementDraft?: PlacementDraft
   /** How hard the sessions are (lib/challenge.ts): easy (default), medium, hard. */
   challenge?: string
+  /** Sound of the day (lib/pron.ts): tries and successes per sound. */
+  pron?: Record<string, { tries: number; ok: number; last: number }>
+  /** Monday (yyyy-mm-dd) of the last week whose "how far you've come" note was seen on Home. */
+  weekSeen?: string
 }
 
 export const defaultProfile = (): Profile => ({ level: 1.5, stage: 1, stage2Unlocked: false, unlockSeen: false, placements: [], seeded: false })

@@ -70,6 +70,12 @@ async function geminiTurn(p, t) {
   await p.waitForTimeout(900)
   await p.getByRole('button', { name: 'Stop and send' }).click()
 }
+/** Skip the review, and the sound of the day if it comes up: straight to the conversation. */
+async function toTalk(p) {
+  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await p.locator('.soundcard, .bubble.tutor').first().waitFor()
+  if (await p.locator('.soundcard').count()) await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+}
 const waitSpoken = (p, re) => p.waitForFunction((src) => window.__spoken.some((s) => new RegExp(src).test(s.text)), re.source, { timeout: 8000 })
 
 const SEED_ANSWERS = {
@@ -133,7 +139,7 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   const before = (await spoken(p)).filter((s) => /How do you say/.test(s)).length
   await speakTurn(p, 'repite')
   await p.waitForFunction((n) => window.__spoken.filter((s) => /How do you say/.test(s.text)).length > n, before)
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   // 2. Role-play: the tutor opens and speaks.
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   await waitSpoken(p, /Qué limpio primero/)
@@ -258,7 +264,7 @@ await test('hands-free: big buttons only, listens by itself, nothing written unt
   await waitSpoken(p, /How do you say/)
   // Skip the rest of the review from the screen view, then go back to hands-free.
   await p.getByRole('button', { name: 'Use the screen' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByRole('button', { name: 'Switch to hands-free' }).click()
   await waitSpoken(p, /Qué limpio primero/)
   await p.waitForFunction(() => !!window.__stt.active) // listening by itself after the tutor
@@ -303,7 +309,7 @@ await test('Gemini key: free tier, a whole session, recap, $0', async () => {
   await p.waitForTimeout(300)
   await p.goto(BASE)
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   // Gemini ears: it records you, then Gemini writes down exactly what you said.
   await geminiTurn(p, 'Ayer yo va al mercado')
@@ -336,7 +342,7 @@ await test('tap a word: verbs explained from the tutor’s notes, other words lo
   await addKey(p)
   await p.goto(BASE)
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByText(/Don’t know a word\? Tap it, or ask “¿Qué significa…\?”\. Lost\? Say “en inglés”\./).waitFor()
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   await speakTurn(p, 'Ayer yo va al mercado')
@@ -383,7 +389,7 @@ await test('microphone blocked: clear help, and typing still works', async () =>
   await p.goto(BASE)
   await p.evaluate(() => { window.__stt.denied = true })
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   await p.waitForFunction(() => !document.querySelector('.mic').disabled)
   await p.getByRole('button', { name: 'Speak', exact: true }).click()
@@ -468,7 +474,7 @@ await test('phone call: the words show after the 3rd play, and it gets slower', 
   await p.getByRole('button', { name: 'Change scenario' }).click()
   await p.getByRole('dialog', { name: 'Today’s scenario' }).getByText('A phone call at real speed').click()
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByText(/Phone call: listen first/).waitFor()
   await p.getByText('Tap the mic and speak').waitFor()
   await p.getByRole('button', { name: 'Repeat', exact: true }).click()
@@ -480,6 +486,75 @@ await test('phone call: the words show after the 3rd play, and it gets slower', 
   await p.waitForFunction(() => window.__spoken.filter((s) => /Qué limpio/.test(s.text)).length >= 3)
   const rates = await p.evaluate(() => window.__spoken.filter((s) => /Qué limpio/.test(s.text)).map((s) => s.rate))
   expect(rates.length === 3 && rates[2] < rates[0], 'slower at the 3rd play: ' + rates)
+  await p.context().close()
+})
+
+await test('sound of the day: tip, two voices, Gemini judges the sound; once a day; shown in Progress', async () => {
+  const p = await page()
+  await p.goto(BASE + '#/settings/key')
+  await p.getByRole('textbox', { name: 'API key' }).fill('AIzaSyTEST0000000000000000000000000')
+  await p.getByRole('button', { name: 'Save' }).click()
+  await p.getByText('Gemini key saved').waitFor()
+  await p.waitForTimeout(300)
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await p.getByText(/Sound of the day · r \(tap\)/).waitFor()
+  await waitSpoken(p, /Sound of the day\. A quick tap/)
+  p.pron = [true, false, true, true]
+  // Each word: modelled twice (two voices), then you say it (fake mic) and tap Done.
+  const attempt = async (n) => {
+    await p.getByRole('button', { name: 'Done', exact: true }).waitFor()
+    await p.waitForTimeout(500)
+    await p.getByRole('button', { name: 'Done', exact: true }).click()
+    for (let i = 0; i < 60 && (p.judged ?? 0) < n; i++) await p.waitForTimeout(100)
+    expect(p.judged === n, `judged ${n}`)
+  }
+  await attempt(1)
+  await p.locator('.soundwords li').nth(0).getByText('¡Eso!').waitFor()
+  const pero = await p.evaluate(() => window.__spoken.filter((s) => s.text === 'pero').length)
+  expect(pero === 2, 'model said twice (two voices): ' + pero)
+  await attempt(2) // "para": not yet → the tip, then one more try
+  await p.getByText(/Heard “pero”\. Roll it longer.*Try once more\./).waitFor()
+  await shot(p, 'e-sound')
+  await attempt(3)
+  await attempt(4)
+  await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
+  const judge = p.calls.find((c) => c.gemini && /pronunciation coach/.test(c.body?.contents?.[0]?.parts?.[0]?.text ?? ''))
+  expect(/"pero"/.test(judge.body.contents[0].parts[0].text) && judge.body.generationConfig.responseMimeType === 'application/json', 'judge asked for the word, JSON')
+  // Progress: first tries, 2 of 3.
+  await p.goto(BASE + '#/progress')
+  await p.getByText(/Sounds · right on the first try/i).waitFor()
+  expect(/r \(tap\)\s*\n?\s*67%/.test(await text(p)), 'sound rate shown')
+  // Again today: no sound drill, straight to the conversation.
+  await p.goto(BASE)
+  await p.getByRole('button', { name: /Practice again|Start today’s session/ }).click()
+  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await p.locator('.bubble.tutor').first().waitFor()
+  expect(await p.locator('.soundcard').count() === 0, 'once a day')
+  await p.context().close()
+})
+
+await test('how far you’ve come: a weekly note on Home leads to the comparison in Progress', async () => {
+  const p = await page()
+  await addKey(p)
+  const DAY = 86400000, now = Date.now()
+  const rec = (id, days, myWords) => ({ id, at: now - days * DAY, stage: 1, scenario: 'kitchen', handsFree: false, minutes: 12, turns: 10, myWords, tutorWords: 100, reviewed: 4, reviewOk: 3, mistakes: 0, big: 0, asks: 0, fixes: [], words: [], completed: true })
+  const backup = { app: 'hablemos', format: 1, at: new Date().toISOString(), settings: { rate: 1, handsFreeDefault: false, region: 'bogota', reminderStart: '08:30' }, profile: { level: 1.5, stage: 1, stage2Unlocked: false, unlockSeen: false, placements: [], seeded: true },
+    sessions: [rec('o1', 35, 25), rec('o2', 33, 25), rec('n1', 3, 45), rec('n2', 2, 45), rec('n3', 1, 45)], mistakes: [], cards: [], usage: [] }
+  p.on('dialog', (d) => d.accept())
+  await p.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) })
+  await p.getByText(/Restored: 5 sessions/).waitFor()
+  await p.goto(BASE)
+  await p.getByText('How far you’ve come').waitFor()
+  await p.getByText('Words per answer: 2.5 → 4.5').waitFor()
+  await p.getByRole('button', { name: /How far you’ve come/ }).click()
+  await p.getByText(/last 2 weeks vs a month ago/i).waitFor()
+  expect(/Words per answer\s*\n?\s*2\.5\s*\n?\s*4\.5 ↑/.test(await text(p)), 'comparison shown')
+  await shot(p, 'f-howfar')
+  await p.goto(BASE)
+  await p.getByText('Start today’s session').waitFor()
+  expect(await p.getByText('How far you’ve come').count() === 0, 'once a week')
   await p.context().close()
 })
 
@@ -515,7 +590,7 @@ await test('stage switch lives in Progress; Home follows; Settings region change
   await p.getByRole('dialog', { name: 'Today’s scenario' }).getByText('A phone call at real speed').click()
   await p.getByRole('heading', { name: 'A phone call at real speed' }).waitFor()
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Skip to the conversation' }).click()
+  await toTalk(p)
   await p.getByText(/Phone call: listen first/).waitFor() // no words on screen for the call
   const sys = posts(p)[0].body.system[1].text
   expect(sys.includes('CATALINA') && sys.includes('Medellín') && sys.includes('PHONE CALL'), 'Catalina from Medellín, on the phone')
