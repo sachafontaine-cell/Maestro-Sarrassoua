@@ -35,10 +35,11 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 
 ## What's in version 1.0
 - **Home**: one big *Start today's session* button, today's scenario (picked for your weakest areas), the streak. *Start hands-free* is right under it.
-- **Session** (15 minutes in all, with a progress bar):
+- **Session** (about 12 minutes; one header line shows the step and the minutes):
   1. **Spaced review (2 min)**: "How do you say…?" spoken; you answer out loud; graded on the phone. Items come back after 1 day, 3 days, 1 week, 2 weeks, 1 month; a miss starts over.
-  2. **Role-play** (until about minute 14; it wraps up from 12½) with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
-  3. **Recap (1 min)**: your top 3 fixes, written and read aloud, added to the review.
+  2. **Role-play** (until about minute 11; it wraps up from 9½). It opens with **Useful today**: 3 key phrases for the scene, with English, tap to hear (read aloud in hands-free), folded away once you're talking. Then you talk with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
+  3. **Recap (1 min)**: your top 3 fixes, written and read aloud, added to the review (at most 5 new review items per session, so the 2-minute review keeps up).
+- **Corrections you say yourself**: a big correction stays on screen with **Hear it** and **Say it** (checked on the phone) until you tap **Got it**.
 - **Tap a word** in the tutor's line to see what it means: verbs show their infinitive, tense and person ("compró · you bought · comprar · past · usted"). Dotted words are explained instantly; any other word is looked up. Words you tap join your review list. The tutor also keeps to the present, ir a + infinitive and the simple past at your level.
 - **Tap-to-talk**: tap the gold mic, speak (pauses are fine), tap again to send. Tap it while the tutor talks to interrupt. Tap a tutor bubble to hear it again.
 - **Hands-free** (driving, walking the dog): three big buttons (Pause, Repeat, End), nothing to read, everything spoken, it listens by itself after the tutor. The screen stays on.
@@ -69,6 +70,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 ## Choices made (and how to undo them)
 | Choice | Why | To change it |
 |---|---|---|
+| Useful today (3 phrases per scene), saying corrections out loud, at most 5 new review items per session | Priming before a task and producing the fix right away help most at A1–A2; a review backlog kills spaced repetition | `phrases` in `src/lib/curriculum.ts`; `SayIt` in `src/screens/session.tsx`; `MAX_NEW_CARDS` in `src/lib/session.ts` |
 | Gemini Flash (free) by default, Claude Sonnet 5.5 if you paste a Claude key | Free; Claude stays one paste away | The key decides (Settings → AI key). Code: `src/lib/ai.ts` (Claude + routing), `src/lib/gemini.ts` |
 | Little thinking on chat turns, more for grading the placement test | Quick replies matter when talking | `effort` in `src/lib/ai.ts` / `placement.ts`; `thinkingFor` in `gemini.ts` |
 | Claude only: refusal fallback on (`fallbacks: "default"`) | If Claude ever declines a turn, the API retries it on another model by itself | Remove in `src/lib/ai.ts`. If the API rejects this request shape, the app switches to a plain request by itself |
@@ -78,7 +80,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 | Challenge: **Easy** (default: a hair above your level, a new word every few replies), Medium (a bit above, a new word every other reply), Hard (clearly above) | Easy enough to succeed by trying and thinking | Progress → Level → Challenge. Code: `src/lib/challenge.ts` |
 | Corrections and missed review answers stay on screen until “Got it” / “Next” (screen mode) | Time to absorb them | `waitAck` in `src/lib/session.ts` |
 | Answers graded on the phone (fuzzy match), not by the AI | Instant and free | `src/lib/grade.ts` |
-| 15 minutes in all: review up to 2, wrap-up from 12½, conversation ends by 14, then the recap | Your 15–20 min a day | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
+| About 12 minutes in all: review up to 2, wrap-up from 9½, conversation ends by 11, then the recap | You prefer short sessions | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
 | With car Bluetooth, the app listens with the phone's own mic (Gemini hearing) | Opening the car's Bluetooth mic switches the car to call mode (the beep) and cut Rosa off | Settings → Voice → Car Bluetooth: use the phone's mic. Code: `phoneMicId` in `src/lib/ears.ts` |
 | Gemini writes down what you say (records you, then transcribes exactly, mistakes and French words included) | The phone's recognizer missed words with an accent | Settings → Voice → Hearing you → Phone. Code: `src/lib/ears.ts`, `geminiTranscribe` in `gemini.ts` |
 | Each choice lives in one place (this table) | So any one can be walked back alone | Edit that one place; later changes come as one commit each (`git revert <commit>`) |

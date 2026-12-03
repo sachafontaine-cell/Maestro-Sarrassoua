@@ -1,5 +1,6 @@
-// A practice session: 1. spaced review (about 2 min), 2. role-play with the tutor (12–15 min),
-// 3. recap (top 3 fixes, written and read aloud, added to the review list).
+// A practice session (about 12 minutes): 1. spaced review (up to 2 min), 2. role-play with the
+// tutor, opened by 3 useful phrases, 3. recap (top 3 fixes, written and read aloud, added to the
+// review list).
 // Tap-to-talk by default; hands-free listens by itself after the tutor speaks.
 import { createStore, uid } from './store'
 import { addMistakes, cards, mistakes, profile, saveCards, saveSession, sessions, setProfile, settings } from './data'
@@ -19,12 +20,14 @@ import { bluetoothRisk, listen, loadVoices, MicError, noteMicClosed, sinceMicClo
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
-// The whole session fits in 15 minutes, counted from the start: review up to 2 minutes,
-// the conversation wraps up from 12½ and ends by 14, then the 1-minute recap.
-export const TOTAL_MS = 15 * 60000
+// The whole session fits in 12 minutes, counted from the start: review up to 2 minutes,
+// the conversation wraps up from 9½ and ends by 11, then the 1-minute recap.
+export const TOTAL_MS = 12 * 60000
 export const REVIEW_MS = 2 * 60000
-export const WRAP_MS = 12.5 * 60000
-export const END_MS = 14 * 60000
+export const WRAP_MS = 9.5 * 60000
+export const END_MS = 11 * 60000
+/** New review items a session may add: the 2-minute review must keep up with them. */
+export const MAX_NEW_CARDS = 5
 
 export type Phase = 'review' | 'talk' | 'recap' | 'done'
 export type Status = 'idle' | 'waiting' | 'listening' | 'thinking' | 'speaking' | 'paused'
@@ -44,7 +47,6 @@ export interface Live {
   phase: Phase
   status: Status
   startedAt: number
-  talkAt?: number
   review: { items: ReviewItem[]; index: number; shown?: Grade }
   bubbles: Bubble[]
   interim: string
@@ -364,6 +366,21 @@ async function waitAck(g: number, kind: 'correction' | 'review') {
 /** The "Got it" / "Next" button. */
 export function ack() { acker?.() }
 
+/** Tap a useful phrase (or a correction) to hear it, in the tutor's voice. */
+export function sayText(text: string) {
+  const l = live.get()
+  if (!l || l.status === 'listening') return
+  stopSpeaking()
+  new SpeakQueue((lang) => sayOpts(l.stage, lang)).push(text, 'es')
+}
+/** "Say it": you say a correction out loud; it listens until you tap again. */
+export function listenFix(onInterim?: (t: string) => void): Listening | null {
+  const l = live.get()
+  if (!l) return null
+  stopSpeaking()
+  return listen({ lang: stageLang(l.stage), untilStopped: true, onInterim })
+}
+
 /** Counts one more play of a tutor line; returns the new count. */
 function bumpPlays(id: string): number {
   let n = 0
@@ -456,8 +473,11 @@ async function talkLoop(g: number) {
   const weak = rankWeak(weakness(mistakes.get(), Object.values(sessions.get()), now, priorFrom(profile.get())))
   const words = Object.values(cards.get()).filter((c) => c.step <= 2).sort((a, b) => b.created - a.created).slice(0, 4)
   system = [TUTOR, sessionBlock({ stage: l.stage, scenarioId: l.scenario, region: settings.get().region, level: profile.get().level, weak, recurring: recurring(mistakes.get()), words, handsFree: l.handsFree, challenge: challengeOf(profile.get().challenge), minutes: Math.max(4, Math.round((WRAP_MS - (Date.now() - l.startedAt)) / 60000)) })]
-  patch({ talkAt: Date.now() })
-  if (!history.length && l.handsFree && !hfHint) { hfHint = true; await speak([en(HF_HINT)], g) }
+  // Hands-free: the commands, then today's useful phrases, before she starts.
+  if (!history.length && l.handsFree && !hfHint) {
+    hfHint = true
+    await speak([en(HF_HINT), en('Useful today:'), ...getScenario(l.scenario).phrases.flatMap(([s, t]) => [es(s), en(t)])], g)
+  }
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)
   for (;;) {
     alive(g)
@@ -594,8 +614,9 @@ async function recapPhase(g: number) {
   alive(g)
   if (!fixes.length) ({ fixes, words, cards: newCards } = localRecap(l, now))
   if (!noteEn) noteEn = l.turns ? 'Good work today. Keep speaking in full sentences.' : 'Review done.'
-  // Words looked up during the conversation: worth remembering (up to 3).
-  newCards = [...newCards, ...l.looked.slice(0, 3).map((g) => newCard({ cue: glossCue(g), answer: g.w, type: g.note ? 'verb' : 'vocab', source: 'word' }, now))]
+  // At most 5 new review items: the top fixes first, then words you looked up, then new words.
+  const looked = l.looked.map((g) => newCard({ cue: glossCue(g), answer: g.w, type: g.note ? 'verb' : 'vocab', source: 'word' }, now))
+  newCards = [...newCards.slice(0, 3), ...looked, ...newCards.slice(3)].slice(0, MAX_NEW_CARDS)
   const added = addCards(newCards, now)
   const spoke = l.myWords + l.tutorWords ? Math.round((100 * l.myWords) / (l.myWords + l.tutorWords)) : 0
   const recap: Recap = { fixes: fixes.slice(0, 3), words: words.slice(0, 3), noteEn, noteEs, level, added, spoke, minutes, reviewed, reviewOk }

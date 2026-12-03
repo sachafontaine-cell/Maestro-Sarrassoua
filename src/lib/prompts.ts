@@ -14,7 +14,7 @@ export const TUTOR = `You are a Spanish conversation partner inside "Hablemos", 
   1. Verb forms: present tense conjugation, ir a + infinitive, simple past (pretérito).
   2. Understanding questions at normal speed, e.g. "ayer…", "¿qué va a hacer…?".
   3. Filling gaps with French words (nager for nadar, là for allá). French false friends must be flagged specifically.
-- Daily practice of 15–20 minutes: about 2 minutes of review (done by the app), 12–15 minutes of role-play with you, then a 1-minute recap.
+- Daily practice of about 12 minutes: up to 2 minutes of review (done by the app), about 9 minutes of role-play with you, then a 1-minute recap.
 
 # How to talk
 - Stay in character and in Spanish. Be warm, natural and encouraging, never a lecturer.
@@ -82,6 +82,7 @@ ${persona}
 Stage: ${STAGES[s.stage].name} (${STAGES[s.stage].who}).
 Scene: ${sc.title}. ${sc.brief}
 The learner's goal: ${sc.goal}
+Useful phrases the learner has just seen and heard (use them in your first replies, and help the learner use them): ${sc.phrases.map(([a]) => `"${a}"`).join(', ')}.
 Target structures and words: ${sc.targets}${sc.phone ? '\nThis is a PHONE CALL: start with "¿Aló?", speak at natural phone speed with natural fillers, and give details (times, places, names) the learner must confirm.' : ''}
 
 Learner's current level estimate: ${levelLabel(Math.max(1, s.level + CHALLENGE_INFO[challengeOf(s.challenge)].offset))}.${CHALLENGE_RULES[challengeOf(s.challenge)] ? `
@@ -107,7 +108,7 @@ export const RECAP = `The session is over. Do not say anything in character. Wri
 
 Rules:
 - "fixes": exactly the learner's 3 most useful corrections from this session (fewer only if there were fewer mistakes): prefer repeated ones, big ones, verb forms, listening and French interference. Use the learner's real words in "said". "en": the English meaning of the fix; "said_en": what their words mean or sound like in English (empty if meaningless). Never list something they corrected themselves in the same message.
-- "cards": one active-recall review item per fix plus one per new word (max 6 in total). "cue" is in English and asks for the Spanish ("How do you say: …?", or "How do you ask (usted): …?"); "answer" is the natural Spanish for this scene's register; "alts" are other correct answers (max 2).
+- "cards": one active-recall review item per fix first, then one per new word (max 5 in total). "cue" is in English and asks for the Spanish ("How do you say: …?", or "How do you ask (usted): …?"); "answer" is the natural Spanish for this scene's register; "alts" are other correct answers (max 2).
 - "words": up to 3 useful new words or expressions from today, Spanish + English.
 - "level": your CEFR estimate of the learner's speaking today: one of A1, A1+, A2-, A2, A2+, B1-, B1.
 - Types: "verb", "vocab", "gender", "french", "listening".`

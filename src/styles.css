@@ -296,3 +296,17 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .fix .was-row { font-size: 14px; color: var(--muted); }
 .fix .was-row .en { text-decoration: none; font-style: italic; }
 .fix .en-fix { font-size: 15px; color: var(--text); font-style: italic; }
+
+/* One header line: close · step + progress · Hands-free */
+.sesshead .sessbar { flex: 1; min-width: 0; padding: 0 4px; border: 0; background: transparent; }
+.sessbar .step { font-size: 13px; font-weight: 700; color: var(--text); }
+.sessbar.dark .step { color: var(--hf-text); }
+.sessbar .num { min-width: 0; }
+/* Useful today: key phrases above the conversation */
+.scene .phrases { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; text-align: left; width: 100%; }
+.phrase { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); text-align: left; }
+.scene .phrase b { font-family: var(--sans); font-size: 16px; color: var(--text); font-weight: 600; }
+.phrase span { font-size: 13px; color: var(--muted); }
+/* Say the correction yourself */
+.sayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sayit .btn { flex: 0 0 auto; }

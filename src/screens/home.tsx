@@ -59,7 +59,7 @@ export function Home() {
         <p>{sc.goal}</p>
         <div class="who"><span class="avatar">{p.stage === 1 ? 'R' : 'C'}</span>{who}{sc.phone && <span class="chip plain"><Icon.phone />Phone call</span>}</div>
         <div class="between">
-          <span class="muted">{due ? `${due} to review first` : 'Nothing to review today'} · ~15 min</span>
+          <span class="muted">{due ? `${due} to review first` : 'Nothing to review today'} · ~12 min</span>
           <button class="link press" onClick={() => open({ kind: 'scenarios' })}>Change scenario</button>
         </div>
       </section>

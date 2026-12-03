@@ -1,11 +1,12 @@
 // The session: review, then the conversation, then the recap. Tap-to-talk with the big gold
 // mic (thumb reach), or hands-free: three big buttons and nothing to read.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, ack, live, lookup, micTap, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
+import { HINT_AFTER, REVIEW_MS, TOTAL_MS, WRAP_MS, ack, listenFix, live, lookup, micTap, sayText, showAnswer, sendTyped, setHandsFree, finishNow, endQuietly, pause, resume, repeatLast, replay, retry, skipReview, cancelListening, type Bubble, type Live } from '../lib/session'
 import { scenario as getScenario } from '../lib/curriculum'
 import { TYPE_LABEL } from '../lib/model'
 import { go, open, overlays } from '../lib/nav'
-import { canListen } from '../lib/speech'
+import { canListen, type Listening } from '../lib/speech'
+import { grade } from '../lib/grade'
 import { FixCard, Icon, Sheet, Spinner } from '../ui'
 import { hasGloss, tokens } from '../lib/gloss'
 import type { Gloss } from '../lib/reply'
@@ -37,16 +38,19 @@ function useClock(l: Live) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** How far along the 15 minutes you are. */
+/** Where you are: the step and the minutes, on one line (marks: end of review, start of wrap-up). */
 function SessionBar({ l, dark }: { l: Live; dark?: boolean }) {
   useClock(l)
+  const total = Math.round(TOTAL_MS / 60000)
   const done = l.phase === 'recap' || l.phase === 'done'
   const pct = done ? 1 : Math.min(0.97, (Date.now() - l.startedAt) / TOTAL_MS)
-  const mins = Math.min(15, Math.floor((Date.now() - l.startedAt) / 60000))
+  const mins = Math.min(total, Math.floor((Date.now() - l.startedAt) / 60000))
+  const step = l.phase === 'review' ? 'Review' : 'Talk'
   return (
-    <div class={`sessbar${dark ? ' dark' : ''}`} role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={15} aria-valuenow={mins} aria-valuetext={`${mins} of 15 minutes`}>
+    <div class={`sessbar${dark ? ' dark' : ''}`} role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={mins} aria-valuetext={`${step}, ${mins} of ${total} minutes`}>
+      <span class="step">{done ? 'Recap' : step}</span>
       <div class="track"><span style={{ width: `${Math.round(pct * 100)}%` }} /><i style={{ left: `${(REVIEW_MS / TOTAL_MS) * 100}%` }} /><i style={{ left: `${(WRAP_MS / TOTAL_MS) * 100}%` }} /></div>
-      <span class="num">{done ? `Done · ${l.recap?.minutes ?? Math.max(1, mins)} min` : `${mins} of 15 min`}</span>
+      <span class="num">{done ? `Done · ${l.recap?.minutes ?? Math.max(1, mins)} min` : `${mins} of ${total} min`}</span>
     </div>
   )
 }
@@ -62,14 +66,9 @@ function Screen({ l }: { l: Live }) {
     <div class="sess">
       <header class="sesshead">
         <button class="iconbtn press" aria-label={done ? 'Close' : 'End session'} onClick={() => (done ? go('home', undefined, true) : open({ kind: 'end' }))}><Icon.x /></button>
-        <div class="phases" aria-label="Session steps">
-          {l.review.items.length > 0 && <span class={l.phase === 'review' ? 'on' : ''}>Review</span>}
-          <span class={l.phase === 'talk' ? 'on' : ''}>Talk</span>
-          <span class={ended ? 'on' : ''}>Recap</span>
-        </div>
+        <SessionBar l={l} />
         {!ended && <button class="pill press" aria-label="Switch to hands-free" onClick={() => setHandsFree(true)}><Icon.car />Hands-free</button>}
       </header>
-      <SessionBar l={l} />
       {l.phase === 'review' ? <Review l={l} /> : ended ? <RecapView l={l} /> : <Chat l={l} />}
       {!ended && <Dock l={l} />}
     </div>
@@ -106,10 +105,21 @@ function Chat({ l }: { l: Live }) {
   const sc = getScenario(l.scenario)
   const ref = useRef<HTMLDivElement>(null)
   const [shown, setShown] = useState<Record<string, boolean>>({})
+  const [openPhrases, setOpenPhrases] = useState(false)
   useEffect(() => { const el = ref.current; if (el) el.scrollTop = el.scrollHeight }, [l.bubbles.length, l.bubbles[l.bubbles.length - 1]?.text, l.interim, l.error])
   return (
     <div class="chat" ref={ref} aria-live="polite">
-      <p class="scene"><b>{sc.title}</b><span>{sc.goal}</span><span class="small">Don’t know a word? Tap it, or ask “¿Qué significa…?”. Lost? Say “en inglés”.</span></p>
+      <div class="scene">
+        <b>{sc.title}</b><span>{sc.goal}</span>
+        {/* Open at the start; folds away once the conversation is going (tap to open again). */}
+        {l.turns < 2 || openPhrases ? (
+          <div class="phrases" aria-label="Useful today">
+            <span class="label">Useful today · tap to hear</span>
+            {sc.phrases.map(([es, en]) => <button class="phrase press" onClick={() => sayText(es)}><b>{es}</b><span>{en}</span></button>)}
+          </div>
+        ) : <button class="link press" style={{ alignSelf: 'center' }} onClick={() => setOpenPhrases(true)}>Useful today ({sc.phrases.length})</button>}
+        <span class="small">Don’t know a word? Tap it, or ask “¿Qué significa…?”. Lost? Say “en inglés”.</span>
+      </div>
       {l.bubbles.map((b) => b.who === 'me' ? <Mine b={b} /> : (
         <TutorBubble b={b} hide={!!sc.phone && !shown[b.id] && (b.plays ?? 0) < HINT_AFTER} onShow={() => setShown({ ...shown, [b.id]: true })} />
       ))}
@@ -190,12 +200,43 @@ function AckPanel({ l }: { l: Live }) {
       {l.awaitingAck === 'correction' && (
         <div class="pinned" role="note" aria-label="Correction">
           {l.pinned.map((c) => (
-            <FixCard f={c} typeLabel={TYPE_LABEL[c.type]} />
+            <>
+              <FixCard f={c} typeLabel={TYPE_LABEL[c.type]} />
+              <SayIt fix={c.fix} />
+            </>
           ))}
         </div>
       )}
       <button class="btn btn-primary btn-big press" style={{ width: '100%' }} onClick={ack}>{l.awaitingAck === 'review' ? 'Next' : 'Got it, continue'}</button>
     </footer>
+  )
+}
+
+/** Hear the correction, then say it yourself: the app checks it (saying it fixes it in memory). */
+function SayIt({ fix }: { fix: string }) {
+  const [st, setSt] = useState<{ on?: boolean; heard?: string; ok?: boolean }>({})
+  const [m, setM] = useState<Listening | null>(null)
+  useEffect(() => () => m?.cancel(), [m])
+  const toggle = () => {
+    if (m) { m.stop(); return }
+    const lis = listenFix((t) => setSt({ on: true, heard: t }))
+    if (!lis) return
+    setM(lis); setSt({ on: true })
+    lis.result.then((heard) => {
+      setM(null)
+      const ok = !!heard && grade(heard, fix, [], 'lenient') !== 'wrong'
+      setSt({ heard, ok })
+      if (!ok) sayText(fix)
+    }, () => { setM(null); setSt({}) })
+  }
+  return (
+    <div class="sayit">
+      <button class="btn btn-quiet btn-sm press" onClick={() => sayText(fix)}><Icon.speaker />Hear it</button>
+      <button class={`btn btn-sm press ${m ? 'btn-danger' : 'btn-secondary'}`} onClick={toggle}>{m ? <><Icon.stop />Done</> : <><Icon.mic />Say it</>}</button>
+      {st.ok === true && <span class="chip ok"><Icon.check />¡Eso!</span>}
+      {st.ok === false && <span class="chip gold">Listen, then try again</span>}
+      {st.on && st.heard && st.ok === undefined && <span class="muted small">“{st.heard}”</span>}
+    </div>
   )
 }
 

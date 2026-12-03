@@ -222,6 +222,16 @@ function CostSection() {
   const l = live.use()
   const t = totals(u, Date.now())
   const lastId = l?.id ?? Object.values(ss).sort((a, b) => b.at - a.at)[0]?.id
+  // On Gemini's free tier with nothing ever paid: one line is enough.
+  if (provider() === 'gemini' && t.allTime === 0) {
+    return (
+      <section class="section" id="cost" aria-label="Cost">
+        <span class="label">Cost</span>
+        <div class="setgroup"><div class="setrow"><span class="grow">Gemini free tier</span><span class="setval ok num">$0</span></div></div>
+        <p class="setnote">If Gemini says the free limit is reached, wait a minute.</p>
+      </section>
+    )
+  }
   return (
     <section class="section" id="cost" aria-label="Cost">
       <span class="label">Cost (estimate)</span>

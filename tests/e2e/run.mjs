@@ -137,7 +137,13 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   // 2. Role-play: the tutor opens and speaks.
   await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
   await waitSpoken(p, /Qué limpio primero/)
+  // Useful today: 3 phrases with English; tap to hear.
+  await p.getByText('Useful today · tap to hear').waitFor()
+  await p.getByRole('button', { name: /Van a venir seis personas\. Six people are coming\./ }).click()
+  await waitSpoken(p, /^Van a venir seis personas\.$/)
+  await p.getByText(/Talk.*0 of 12 min|0 of 12 min/).first().waitFor()
   const first = posts(p)[0].body
+  expect(first.system[1].text.includes('"Van a venir seis personas."'), 'the tutor knows the useful phrases')
   expect(first.model === 'claude-sonnet-5-5', 'model is Sonnet 5.5: ' + first.model)
   expect(first.system.length === 2 && first.system.every((b) => b.cache_control?.type === 'ephemeral'), 'both system blocks cached')
   expect(first.cache_control?.type === 'ephemeral', 'conversation tail cached')
@@ -154,6 +160,15 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   await p.getByRole('button', { name: 'Got it, continue' }).waitFor()
   expect(await p.getByRole('button', { name: 'Speak', exact: true }).count() === 0, 'mic waits for Got it')
   expect(posts(p)[1].body.system[0].text === first.system[0].text, 'the tutor prompt is byte-identical (cache hit)')
+  // Hear it, then say it: checked on the phone.
+  await p.getByRole('button', { name: 'Hear it', exact: true }).click()
+  await waitSpoken(p, /^Ayer fui al mercado$/)
+  await p.getByRole('button', { name: 'Say it' }).click()
+  await p.getByRole('button', { name: 'Done', exact: true }).waitFor()
+  await say(p, 'Ayer fui al mercado')
+  await p.waitForTimeout(150)
+  await p.getByRole('button', { name: 'Done', exact: true }).click()
+  await p.getByText('¡Eso!').waitFor()
   await shot(p, '2-talk-correction')
   await p.getByRole('button', { name: 'Got it, continue' }).click()
   // "repite": no new request, the last line is spoken again.
@@ -309,8 +324,8 @@ await test('Gemini key: free tier, a whole session, recap, $0', async () => {
   expect(last.generationConfig.thinkingConfig?.thinkingLevel === 'low', 'quick replies (little thinking)')
   await p.getByRole('button', { name: 'Done' }).click()
   await p.getByRole('button', { name: 'Settings' }).click()
-  await p.getByText(/Gemini free tier: \$0/).waitFor()
-  expect(/Last session\s*\n?\s*\$0\.00/.test(await text(p)), 'free')
+  await p.getByText('Gemini free tier').waitFor()
+  expect(/Gemini free tier\s*\n?\s*\$0/.test(await text(p)), 'free, one line')
   const errs = p.errors.filter((e) => !/status of 400/.test(e)) // the wrong key tried first
   expect(errs.length === 0, 'no console errors: ' + errs.join(' | '))
   await p.context().close()

@@ -248,10 +248,10 @@ describe('placement level, computed on the phone', () => {
   })
 })
 
-import { ladder, urgency, calendarLink, fmt12 } from './reminders'
+import { ladder, urgency } from './reminders'
 describe('daily reminders', () => {
-  it('8:30 gives 8:30, 12:30, 6:30 p.m. and 9:00 p.m.', () => {
-    expect(ladder('08:30').map((r) => fmt12(r.at))).toEqual(['8:30 a.m.', '12:30 p.m.', '6:30 p.m.', '9:00 p.m.'])
+  it('8:30 gives 8:30, 12:30, 18:30 and 21:00', () => {
+    expect(ladder('08:30').map((r) => r.at)).toEqual(['08:30', '12:30', '18:30', '21:00'])
   })
   it('gets more urgent through the day', () => {
     const at = (h: number, m = 0) => new Date(2026, 10, 30, h, m)
@@ -260,11 +260,6 @@ describe('daily reminders', () => {
     expect(urgency('08:30', at(13))).toBe(1)
     expect(urgency('08:30', at(19))).toBe(2)
     expect(urgency('08:30', at(22))).toBe(3)
-  })
-  it('makes a daily Google Calendar event link', () => {
-    const u = new URL(calendarLink(ladder('08:30')[0], 'https://x/', new Date(2026, 10, 30)))
-    expect(u.searchParams.get('dates')).toBe('20261130T083000/20261130T084500')
-    expect(u.searchParams.get('recur')).toBe('RRULE:FREQ=DAILY')
   })
 })
 
@@ -352,5 +347,15 @@ describe('car Bluetooth', () => {
     set(['Default', 'Speakerphone'])
     expect(await phoneMicId()).toBeUndefined()
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: before })
+  })
+})
+
+import { SCENARIOS } from './curriculum'
+describe('useful phrases', () => {
+  it('every scene has 3 phrases with English', () => {
+    for (const sc of SCENARIOS) {
+      expect(sc.phrases.length, sc.id).toBe(3)
+      for (const [es, en] of sc.phrases) expect(es && en && es !== en, sc.id).toBeTruthy()
+    }
   })
 })

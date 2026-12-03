@@ -33,13 +33,11 @@ export interface Settings {
   bluetoothMic?: boolean
   /** Daily reminders start time ("08:30"); later ones follow (lib/reminders.ts). */
   reminderStart: string
-  /** The start time the Google Calendar reminders were made for. */
-  reminderCalendar?: string
   /** Set by itself if the API ever refuses the full request shape (see claude.ts). */
   plainRequests?: boolean
 }
 
-export const defaultSettings = (): Settings => ({ rate: 0.9, handsFreeDefault: false, region: 'bogota', reminderStart: '08:30', reminderCalendar: '08:30' })
+export const defaultSettings = (): Settings => ({ rate: 0.9, handsFreeDefault: false, region: 'bogota', reminderStart: '08:30' })
 
 export interface Placement { at: number; level: number; label: string; summary: string; weak: MistakeType[]; scores?: Partial<Record<MistakeType, number>> }
 
