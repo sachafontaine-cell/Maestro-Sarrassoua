@@ -415,3 +415,17 @@ describe('how far you’ve come', () => {
     expect(weekKey(new Date(2026, 11, 7).getTime())).toBe('2026-12-07') // a Monday
   })
 })
+
+import { stripEcho } from './speech'
+describe('hands-free: her own voice from the car speakers is not you', () => {
+  const said = 'Muy bien. Se dice: ayer fui al mercado. ¿Y qué compró usted en el mercado?'
+  it('drops the tail of what she said, alone or before your words', () => {
+    expect(stripEcho('qué compró usted en el mercado', said)).toBe('')
+    expect(stripEcho('compró usted en el mercado Compré pan y leche', said)).toBe('Compré pan y leche')
+  })
+  it('keeps short answers and repeated corrections', () => {
+    expect(stripEcho('en el mercado', said)).toBe('en el mercado')
+    expect(stripEcho('ayer fui al mercado', said)).toBe('ayer fui al mercado')
+    expect(stripEcho('el baño', '¿Qué limpio primero, la cocina o el baño?')).toBe('el baño')
+  })
+})

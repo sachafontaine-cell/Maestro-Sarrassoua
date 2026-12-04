@@ -10,7 +10,7 @@ import { uid } from './store'
 import type { Usage } from './model'
 import { GeminiError, flashModels, geminiJudgePron, geminiStream, geminiTranscribe, isGeminiKey, parsePron, type PronResult } from './gemini'
 import { makeEars, usedBluetoothMic } from './ears'
-import { phoneListen, setBluetoothRisk, useGeminiEars, type Listening } from './speech'
+import { phoneListen, recentSpeech, setBluetoothRisk, useGeminiEars, type Listening } from './speech'
 import { grade } from './grade'
 
 export const provider = (key = settings.get().apiKey): 'gemini' | 'claude' => (isGeminiKey(key) ? 'gemini' : 'claude')
@@ -182,7 +182,7 @@ export async function checkKey(key: string): Promise<string | undefined> {
 export const geminiHearing = () => provider() === 'gemini' && !!settings.get().apiKey && settings.get().hearing !== 'phone' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 const ears = makeEars(async (wavB64, lang) => {
-  try { return await geminiTranscribe(settings.get().apiKey!, wavB64, lang) } catch (e) { throw geminiError(e) }
+  try { return await geminiTranscribe(settings.get().apiKey!, wavB64, lang, recentSpeech()) } catch (e) { throw geminiError(e) }
 }, undefined, () => !settings.get().bluetoothMic)
 /** Picks the ears from the settings; called at start and whenever the settings change. */
 export function updateEars() { useGeminiEars(geminiHearing() ? ears : null); setBluetoothRisk(usedBluetoothMic) }

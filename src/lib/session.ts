@@ -17,7 +17,7 @@ import { CHALLENGE_INFO, challengeOf } from './challenge'
 import { AiError, call, geminiHearing, listenPron, type Msg, type PronListening } from './ai'
 import { recordTry, soundOfTheDay, SOUNDS } from './pron'
 import { ENGLISH, GLOSS, HANDS_FREE_OFF, HANDS_FREE_ON, RECAP, RECAP_USER, sessionBlock, START, TUTOR, WRAP_UP } from './prompts'
-import { bluetoothRisk, canListen, listen, voicesFor, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
+import { bluetoothRisk, canListen, listen, recentSpeech, stripEcho, voicesFor, loadVoices, MicError, noteMicClosed, sinceMicClosed, SpeakQueue, stopSpeaking, unlockSpeech, whenQuiet, type Listening } from './speech'
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
@@ -219,8 +219,9 @@ async function hear(g: number): Promise<string> {
       // finished (and a little more), or the end of her sentence is cut.
       // Once per session, the first time it listens hands-free in the conversation: the commands.
       if (!hfHint && live.get()!.phase === 'talk') { hfHint = true; await speak([en(HF_HINT)], g) }
-      // Long pauses only if the car's Bluetooth mic may be used; with the phone's mic, snappy.
-      await whenQuiet(bluetoothRisk() ? 1500 : 450)
+      // Long pauses if the car's Bluetooth mic may be used. With the phone's mic, still a short
+      // margin: the car's speakers play her last words a moment after the phone has finished.
+      await whenQuiet(bluetoothRisk() ? 1500 : 900)
       alive(g)
       if (injected || paused) continue
       patch({ status: 'listening', interim: '' })
@@ -231,7 +232,10 @@ async function hear(g: number): Promise<string> {
       alive(g)
       if (injected || live.get()!.status === 'paused' || !live.get()!.handsFree) continue
       patch({ interim: '' })
-      if (text) return text
+      // Her own voice from the speakers isn't you talking: drop it, keep listening.
+      const mine = stripEcho(text, recentSpeech(8000))
+      if (text && !mine.trim()) continue
+      if (mine.trim()) return mine.trim()
       silent++
       // Driving: take your time. A nudge after a while, a pause only after a long silence.
       if (silent === 2) await speak([es('¿Sigue ahí?')], g)
@@ -506,7 +510,7 @@ async function soundLoop(g: number) {
       await waitIfPaused(g)
       pronRepeat = false
       await modelWord(word, g)
-      if (live.get()!.handsFree) await whenQuiet(bluetoothRisk() ? 1500 : 450)
+      if (live.get()!.handsFree) await whenQuiet(bluetoothRisk() ? 1500 : 900)
       else await whenQuiet(250)
       alive(g)
       await waitIfPaused(g)

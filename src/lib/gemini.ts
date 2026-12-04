@@ -200,12 +200,14 @@ async function geminiAudio(key: string, prompt: string, wavB64: string, o: { jso
   throw last instanceof GeminiError ? last : new GeminiError('Gemini couldn’t hear that. Try again, or type it.', 0, true)
 }
 
-export const geminiTranscribe = (key: string, wavB64: string, lang: string) => geminiAudio(key, `${HEAR}\nAccent: ${lang}.`, wavB64)
+/** `tutorSaid`: what the app's voice said just before (it can still be heard from a speaker). */
+export const geminiTranscribe = (key: string, wavB64: string, lang: string, tutorSaid = '') => geminiAudio(key, `${HEAR}\nAccent: ${lang}.${tutorSaid ? `\n${ECHO(tutorSaid)}` : ''}`, wavB64)
+const ECHO = (said: string) => `The tutor is a computer (text-to-speech) voice played on a speaker; the end of it can still be heard at the start of the recording, or in the background. Its last words were: "${said.slice(-400)}". Never write the computer voice; write only what the human learner said. If only the computer voice is heard, output nothing.`
 
 // ---- Pronunciation: did the target sound come out right? (Explicit feedback on one sound.)
 export interface PronResult { ok: boolean; heard: string; tip: string }
 export async function geminiJudgePron(key: string, wavB64: string, word: string, sound: string, tip: string): Promise<PronResult> {
-  const prompt = `You are a Spanish pronunciation coach (Latin American Spanish). The learner, a native French speaker, tried to say the Spanish word "${word}" to practise this sound: ${sound} (${tip}). Listen carefully to the recording and judge ONLY that sound, and whether the word is recognisable. A foreign accent elsewhere is fine. Be honest: if that sound came out French-like or wrong, it is not ok. If there is no speech, ok is false and heard is empty.
+  const prompt = `You are a Spanish pronunciation coach (Latin American Spanish). The learner, a native French speaker, tried to say the Spanish word "${word}" to practise this sound: ${sound} (${tip}). Listen to the learner's own voice (a computer voice saying the word may also be heard from a speaker: ignore it) and judge ONLY that sound, and whether the word is recognisable. A foreign accent elsewhere is fine. Be honest: if that sound came out French-like or wrong, it is not ok. If there is no speech, ok is false and heard is empty.
 Output ONLY JSON: {"ok":true,"heard":"how the word sounded, in Spanish letters","tip":"if not ok: one short, concrete English tip on that sound (max 12 words); else empty"}`
   const text = await geminiAudio(key, prompt, wavB64, { json: true, maxTokens: 200 })
   return parsePron(text)

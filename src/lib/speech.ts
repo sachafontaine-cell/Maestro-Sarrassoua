@@ -77,6 +77,32 @@ export function chunks(text: string, max = 220): string[] {
 
 let speakGen = 0
 
+// What the app said lately: the phone's mic can pick up the tail of it from the car's speakers
+// (Bluetooth audio arrives late), so it must not be taken for the learner speaking.
+const spokenLog: { text: string; at: number }[] = []
+export function recentSpeech(ms = 20000, now = Date.now()): string {
+  while (spokenLog.length && now - spokenLog[0].at > 60000) spokenLog.shift()
+  return spokenLog.filter((x) => now - x.at <= ms).map((x) => x.text).join(' ')
+}
+const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zñ0-9' ]+/g, ' ').split(/\s+/).filter(Boolean)
+/**
+ * Removes the app's own voice from what was heard: the last 4+ words the app said, heard at the
+ * start (or as all of it). Shorter or earlier overlaps are kept: answering "el baño" to
+ * "¿la cocina o el baño?", or repeating a correction she made mid-sentence, is you speaking.
+ */
+export function stripEcho(heard: string, spoken: string): string {
+  const h = words(heard), sp = words(spoken)
+  if (h.length < 4 || sp.length < 4) return heard
+  const said = ` ${sp.join(' ')} `
+  let n = 0 // longest prefix of what was heard that the app said word for word
+  // Only the very end of what she said can still be playing when the mic opens.
+  for (let k = Math.min(h.length, sp.length); k >= 4; k--) if (said.endsWith(` ${h.slice(0, k).join(' ')} `)) { n = k; break }
+  if (!n) return heard
+  // Keep the learner's own words after the echo, in their original spelling.
+  const orig = heard.trim().split(/\s+/)
+  return orig.length === h.length ? orig.slice(n).join(' ') : h.slice(n).join(' ')
+}
+
 /** Speaks one piece of text; resolves when done (or stopped). */
 export function speakOne(text: string, o: SayOpts): Promise<void> {
   const s = synth()
@@ -93,7 +119,7 @@ export function speakOne(text: string, o: SayOpts): Promise<void> {
     const started = Date.now()
     const check = () => { if (s.speaking && Date.now() - started < 60000) t = setTimeout(check, 400); else done() }
     t = setTimeout(check, (2500 + part.length * 95) / Math.max(0.5, o.rate))
-    const finish = () => { clearTimeout(t); done() }
+    const finish = () => { clearTimeout(t); spokenLog.push({ text: part, at: Date.now() }); done() }
     u.onend = finish
     u.onerror = finish
     if (s.paused) s.resume()
