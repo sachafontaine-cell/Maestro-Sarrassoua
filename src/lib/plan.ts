@@ -109,7 +109,7 @@ export function unlockMissing(level: number, ss: SessionRec[]): string[] {
   const n = ss.filter((s) => s.stage === 1 && s.completed).length
   const out: string[] = []
   if (level < UNLOCK.level) out.push(`reach A2 (now ${levelLabel(level)})`)
-  if (n < UNLOCK.sessions) out.push(`${UNLOCK.sessions - n} more Stage 1 session${UNLOCK.sessions - n === 1 ? '' : 's'}`)
-  if (!out.length) out.push('fewer big mistakes in your last 3 sessions')
+  if (n < UNLOCK.sessions) out.push(`do ${UNLOCK.sessions - n} more Stage 1 session${UNLOCK.sessions - n === 1 ? '' : 's'}`)
+  if (!out.length) out.push('make fewer big mistakes in your last 3 sessions')
   return out
 }

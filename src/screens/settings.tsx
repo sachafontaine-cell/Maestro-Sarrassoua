@@ -2,7 +2,7 @@
 // Each of these is changed here and nowhere else.
 import { useEffect, useState } from 'preact/hooks'
 import { settings, setSettings, usage, sessions } from '../lib/data'
-import { checkKey, AiError, provider } from '../lib/ai'
+import { checkKey, AiError, geminiHearing, provider } from '../lib/ai'
 import { cleanKey } from '../lib/gemini'
 import { REGIONS } from '../lib/curriculum'
 import type { RegionId } from '../lib/model'
@@ -26,10 +26,9 @@ export function Settings() {
   return (
     <main class="main">
       <h1 class="h1">Settings</h1>
-      <div class={`setstatus ${s.apiKey ? 'ok' : 'todo'}`} role="status">
-        <b>{s.apiKey ? <><Icon.check />Ready</> : '1 thing to set up'}</b>
-        <span>{s.apiKey ? 'Your tutor is set up on this phone.' : 'Add your AI key below.'}</span>
-      </div>
+      {!s.apiKey && (
+        <div class="setstatus todo" role="status"><b>1 thing to set up</b><span>Add your AI key below.</span></div>
+      )}
       <KeySection />
       <VoiceSection />
       <AccentSection />
@@ -134,7 +133,7 @@ function VoiceSection() {
             <Switch on={!s.bluetoothMic} label="Use the phone’s mic with car Bluetooth" onChange={(v) => setSettings({ bluetoothMic: !v })} />
           </div>
         )}
-        <button class="setrow press" onClick={testMic} disabled={mic.busy || !canListen()}><Icon.mic /><span class="grow">Test the microphone</span>{mic.busy && <Spinner />}</button>
+        <button class="setrow press" onClick={testMic} disabled={mic.busy || (!canListen() && !geminiHearing())}><Icon.mic /><span class="grow">Test the microphone</span>{mic.busy && <Spinner />}</button>
       </div>
       {!canListen() && <p class="setnote">Speech recognition isn’t available in this browser: use Chrome. You can still type.</p>}
       {mic.heard && <p class="setnote">Heard: “{mic.heard}”</p>}
@@ -164,18 +163,17 @@ function AccentSection() {
     <section class="section" id="accents" aria-label="Accents">
       <span class="label">Accents</span>
       <div class="setgroup">
-        <div class="setrow"><span class="grow"><b>Stage 1 · Rosa</b><br /><span class="muted">Mexico City · listens in es-MX</span></span></div>
-        <VoicePick label="Her voice" want="es-MX" value={s.voiceMx} onPick={(v) => setSettings({ voiceMx: v })} />
+        <VoicePick label="Rosa’s voice" want="es-MX" value={s.voiceMx} onPick={(v) => setSettings({ voiceMx: v })} />
         <div class="setrow">
-          <span class="grow"><b>Stage 2 · Catalina</b><br /><span class="muted">Colombia · listens in es-CO</span></span>
+          <span class="grow"><b>Catalina’s region</b></span>
           <select class="field" style={{ width: '58%', height: '44px' }} aria-label="Catalina's region" value={s.region} onChange={(e) => setSettings({ region: (e.target as HTMLSelectElement).value as RegionId })}>
             {(Object.keys(REGIONS) as RegionId[]).map((k) => <option value={k}>{REGIONS[k].label}</option>)}
           </select>
         </div>
-        <VoicePick label="Her voice" want="es-CO" value={s.voiceCo} onPick={(v) => setSettings({ voiceCo: v })} />
+        <VoicePick label="Catalina’s voice" want="es-CO" value={s.voiceCo} onPick={(v) => setSettings({ voiceCo: v })} />
         <VoicePick label="English voice" want="en-US" value={s.voiceEn} onPick={(v) => setSettings({ voiceEn: v })} />
       </div>
-      <p class="setnote">The region changes Catalina’s expressions. Phones rarely have a Colombian voice: the closest Latin American one is used. More voices: Android Settings → Text-to-speech → Google → Install voice data → Spanish.</p>
+      <p class="setnote">Rosa is from Mexico City; Catalina’s region changes her expressions. Phones rarely have a Colombian voice: the closest Latin American one is used. More voices: Android Settings → Text-to-speech → Google → Install voice data → Spanish.</p>
     </section>
   )
 }

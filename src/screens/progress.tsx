@@ -69,13 +69,13 @@ export function Progress() {
         <Seg label="Stage" value={p.stage} onChange={setStage} options={[[1, 'Stage 1 · Rosa'], [2, 'Stage 2 · Catalina']]} />
         <p class="setnote">
           {p.stage === 1 ? STAGES[1].who : STAGES[2].who}.{' '}
-          {p.stage2Unlocked ? 'Stage 2 is unlocked.' : `Stage 2 unlocks when you ${unlockMissing(p.level, list).join(', ')}. You can switch any time.`}
+          {p.stage2Unlocked ? 'Stage 2 is unlocked.' : `Stage 2 unlocks when you ${unlockMissing(p.level, list).join(' and ')}. You can switch any time.`}
           {p.stage === 2 && ' Her region: Settings → Accents.'}
         </p>
       </section>
 
       <section class="section" id="far" aria-label="How far you’ve come">
-        <span class="label">How far you’ve come · last 2 weeks vs {far?.baseline ?? 'earlier'}</span>
+        <span class="label">How far you’ve come{far ? ` · last 2 weeks vs ${far.baseline}` : ''}</span>
         {far ? (
           <div class="card card-pad stack">
             <div class="farrow head"><span /><span>Then</span><span>Now</span></div>
@@ -94,7 +94,8 @@ export function Progress() {
 
       <section class="section" aria-label="Mistakes by type">
         <span class="label">Mistakes by type · last 30 days</span>
-        <div class="card card-pad stack">
+        {!recent.length && <p class="setnote">None yet: they appear after your first session.</p>}
+        {recent.length > 0 && <div class="card card-pad stack">
           {MISTAKE_TYPES.map((t) => {
             const old = before.filter((m) => m.type === t).length
             return (
@@ -105,8 +106,7 @@ export function Progress() {
               </div>
             )
           })}
-          {!recent.length && <p class="muted">No mistakes recorded yet: they appear after your first session.</p>}
-        </div>
+        </div>}
         {top.length > 0 && <span class="label">Most frequent</span>}
         {top.length > 0 && (
           <div class="setgroup" aria-label="Most frequent">

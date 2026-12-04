@@ -330,7 +330,7 @@ function RecapView({ l }: { l: Live }) {
       <section class="recap" aria-label="Recap">
         <h2 class="h2">Recap</h2>
         <div class="stats">
-          <div class="stat"><b class="num">{r.minutes}</b><span>minutes</span></div>
+          <div class="stat"><b class="num">{r.minutes}</b><span>{r.minutes === 1 ? 'minute' : 'minutes'}</span></div>
           <div class="stat"><b class="num">{l.turns ? `${r.spoke}%` : '–'}</b><span>you spoke</span></div>
           <div class="stat"><b class="num">{r.reviewed ? `${r.reviewOk}/${r.reviewed}` : '–'}</b><span>review</span></div>
         </div>

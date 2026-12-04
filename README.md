@@ -1,6 +1,6 @@
 # Hablemos
 
-Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, 15–20 minutes a day.
+Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, about 12 minutes a day.
 Same family as Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis. The icon is Señor Sarrassoua, my high-school Spanish teacher, saying “¡Hablemos!”.
 
 - **Open it:** https://sachafontaine-cell.github.io/Maestro-Sarrassoua/ then Chrome ⋮ → *Install app* (or *Add to Home screen*).
@@ -62,7 +62,7 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 | Backup | Settings → Backup |
 
 ## Daily reminders
-Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urgent; short, one consistent daily cue, and streak ("don't lose it") wording only later in the day, as habit and reminder research suggests. The alerts come from **Google Calendar**, in a separate calendar named *Hablemos* that is hidden from view (Calendar app: ☰ → untick Hablemos), so the main calendar stays clear: daily events marked *free*, alert at the time of the event. A web app can't ring by itself while it's closed. Already practised? Just dismiss them. To change the times, edit the 4 events in the Hablemos calendar. Home shows the same ladder and stops nudging once today's session is done.
+Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urgent; short, one consistent daily cue, and streak ("don't lose it") wording only later in the day, as habit and reminder research suggests. The alerts come from **Google Calendar**, in a separate calendar (now named *Reminders*), so the main calendar stays clear. Keep that calendar ticked and synced on the phone, or its alerts don't ring: daily events marked *free*, alert at the time of the event. A web app can't ring by itself while it's closed. Already practised? Just dismiss them. To change the times, edit the 4 events in that calendar. Home shows the same ladder and stops nudging once today's session is done.
 
 ## Cost
 **Gemini (default): free** on the free tier. If it says the free limit is reached, wait a minute; when one Flash model is busy the app tries the next one by itself.

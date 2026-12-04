@@ -125,7 +125,7 @@ svg { width: 22px; height: 22px; flex-shrink: 0; }
 .stepper-value { min-width: 64px; height: 44px; border-radius: 10px; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; padding: 0 6px; }
 .round { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface); font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .seg { display: flex; background: var(--tile); border-radius: 14px; padding: 4px; gap: 4px; }
-.seg button { flex: 1; min-height: 44px; border-radius: 10px; font-size: 15px; font-weight: 600; text-align: center; }
+.seg button { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; font-weight: 600; text-align: center; }
 .seg button.on { background: var(--primary); color: var(--on-primary); }
 .switch { width: 52px; height: 32px; border-radius: 16px; background: var(--border); position: relative; flex-shrink: 0; transition: background 120ms; }
 .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform 140ms ease-out; }

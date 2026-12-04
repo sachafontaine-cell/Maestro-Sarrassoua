@@ -112,7 +112,8 @@ await test('first run: Home asks for the key; the button leads to Settings → k
   expect(p.calls.some((c) => c.path === '/v1/models/claude-sonnet-5-5'), 'key checked against the model (free)')
   const h = p.calls[0].headers
   expect((h['x-api-key'] === 'sk-ant-test-0000' || h.authorization === 'Bearer sk-ant-test-0000') && h['anthropic-dangerous-direct-browser-access'] === 'true', 'browser access header sent: ' + JSON.stringify(Object.keys(h)))
-  await p.getByText('Ready', { exact: true }).waitFor()
+  await p.getByText('Claude key saved').waitFor()
+  expect(await p.getByText('1 thing to set up').count() === 0, 'setup prompt gone once the key is saved')
   // Kept on the phone (IndexedDB), not in localStorage.
   await p.reload()
   await p.getByText('Key saved').waitFor()
