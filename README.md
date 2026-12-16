@@ -1,6 +1,6 @@
 # Hablemos
 
-Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, about 12 minutes a day.
+Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, 10 to 11 minutes a day.
 Same family as Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis. The icon is Señor Sarrassoua, my high-school Spanish teacher, saying “¡Hablemos!”.
 
 - **Open it:** https://sachafontaine-cell.github.io/Maestro-Sarrassoua/ then Chrome ⋮ → *Install app* (or *Add to Home screen*).
@@ -35,11 +35,11 @@ The key stays on this phone only (IndexedDB). It is sent only to Google (or Anth
 
 ## What's in version 1.0
 - **Home**: one big *Start today's session* button, today's scenario (picked for your weakest areas), the streak. *Start hands-free* is right under it.
-- **Session** (about 12 minutes; one header line shows the step and the minutes):
-  1. **Spaced review (2 min)**: "How do you say…?" spoken; you answer out loud; graded on the phone. Items come back after 1 day, 3 days, 1 week, 2 weeks, 1 month; a miss starts over.
+- **Session** (10 to 11 minutes; one header line shows the step and the minutes):
+  1. **Spaced review (1½ min)**: "How do you say…?" spoken; you answer out loud; graded on the phone. Items come back after 1 day, 3 days, 1 week, 2 weeks, 1 month; a miss starts over.
   - **Sound of the day (about 1 min, first session of the day)**: one sound that's hard for French speakers (r, rr, j, b = v, u, no nasal vowels, ll/y, z/ce/ci, silent h, final e). A one-line tip, each of 3 words in two voices, then you say it: Gemini listens to your recording and says *¡Eso!* or *not yet*, with a tip and one more try. Your weakest sounds come back most. *Skip to the conversation* any time.
-  2. **Role-play** (until about minute 11; it wraps up from 9½). It opens with **Useful today**: 3 key phrases for the scene, with English, tap to hear (read aloud in hands-free), folded away once you're talking. Then you talk with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
-  3. **Recap (1 min)**: your top 3 fixes, written and read aloud, added to the review (at most 5 new review items per session, so the 2-minute review keeps up).
+  2. **Role-play** (until about minute 8½; it wraps up from 7). It opens with **Useful today**: 3 key phrases for the scene, with English, tap to hear (read aloud in hands-free), folded away once you're talking. Then you talk with Rosa (your housekeeper, Mexico City, usted and polite imperatives) or Catalina (your educated Colombian friend, usted, refined expressions, no street slang). Short tutor turns so you speak at least half the time, slightly above your level, slower when you struggle. Small slips are recast; repeated or important mistakes ask you to fix it yourself first ("¿Cómo se dice…?"). Big mistakes show as a written card with a one-line why (hands-free: saved for the recap). French interference is flagged on its own.
+  3. **Recap (under 1 min)**: your top 3 fixes, written (with the why) and read aloud, added to the review (at most 5 new review items per session, so the short review keeps up).
 - **Corrections you say yourself**: a big correction stays on screen with **Hear it** and **Say it** (checked on the phone) until you tap **Got it**.
 - **Tap a word** in the tutor's line to see what it means: verbs show their infinitive, tense and person ("compró · you bought · comprar · past · usted"). Dotted words are explained instantly; any other word is looked up. Words you tap join your review list. The tutor also keeps to the present, ir a + infinitive and the simple past at your level.
 - **Tap-to-talk**: tap the gold mic, speak (pauses are fine), tap again to send. Tap it while the tutor talks to interrupt. Tap a tutor bubble to hear it again.
@@ -84,7 +84,7 @@ Four a day (8:30 a.m., 12:30 p.m., 6:30 p.m., 9:00 p.m.), each a little more urg
 | Challenge: **Easy** (default: a hair above your level, a new word every few replies), Medium (a bit above, a new word every other reply), Hard (clearly above) | Easy enough to succeed by trying and thinking | Progress → Level → Challenge. Code: `src/lib/challenge.ts` |
 | Corrections and missed review answers stay on screen until “Got it” / “Next” (screen mode) | Time to absorb them | `waitAck` in `src/lib/session.ts` |
 | Answers graded on the phone (fuzzy match), not by the AI | Instant and free | `src/lib/grade.ts` |
-| About 12 minutes in all: review up to 2, wrap-up from 9½, conversation ends by 11, then the recap | You prefer short sessions | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
+| 10 to 11 minutes in all: review up to 1½, sound of the day only if started by 2½, wrap-up from 7, conversation ends by 8½, then a short recap (fixes read aloud, the whys only on screen) | You prefer short sessions | `TOTAL_MS`, `REVIEW_MS`, `WRAP_MS`, `END_MS` in `src/lib/session.ts` |
 | Hands-free ignores the app's own voice: a short margin after she speaks, the end of her line dropped if it's heard back, and Gemini told what she just said so it writes only you | In the car, the speakers play her last words a moment late and the phone's mic picked them up as you | `stripEcho` and the `whenQuiet` margin in `src/lib/speech.ts` / `session.ts`; `ECHO` in `gemini.ts` |
 | With car Bluetooth, the app listens with the phone's own mic (Gemini hearing) | Opening the car's Bluetooth mic switches the car to call mode (the beep) and cut Rosa off | Settings → Voice → Car Bluetooth: use the phone's mic. Code: `phoneMicId` in `src/lib/ears.ts` |
 | Gemini writes down what you say (records you, then transcribes exactly, mistakes and French words included) | The phone's recognizer missed words with an accent | Settings → Voice → Hearing you → Phone. Code: `src/lib/ears.ts`, `geminiTranscribe` in `gemini.ts` |

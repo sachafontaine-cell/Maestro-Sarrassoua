@@ -1,4 +1,4 @@
-// A practice session (about 12 minutes): 1. spaced review (up to 2 min), then once a day the
+// A practice session (10 to 11 minutes): 1. spaced review (up to 1½ min), then once a day the
 // sound of the day (about 1 min), 2. role-play with the tutor, opened by 3 useful phrases, 3. recap (top 3 fixes, written and read aloud, added to the
 // review list).
 // Tap-to-talk by default; hands-free listens by itself after the tutor speaks.
@@ -21,12 +21,14 @@ import { bluetoothRisk, canListen, listen, recentSpeech, stripEcho, voicesFor, l
 import { nudgeRate, sayOpts, stageLang } from './voice'
 import { keepAwake } from './wakelock'
 
-// The whole session fits in 12 minutes, counted from the start: review up to 2 minutes,
+// The whole session fits in about 10½ minutes, counted from the start: review up to 1½ minutes,
 // the conversation wraps up from 9½ and ends by 11, then the 1-minute recap.
-export const TOTAL_MS = 12 * 60000
-export const REVIEW_MS = 2 * 60000
-export const WRAP_MS = 9.5 * 60000
-export const END_MS = 11 * 60000
+export const TOTAL_MS = 10 * 60000
+export const REVIEW_MS = 1.5 * 60000
+export const WRAP_MS = 7 * 60000
+export const END_MS = 8.5 * 60000
+/** The sound of the day only starts if there's time for it (else it comes back next session). */
+export const SOUND_BY_MS = 2.5 * 60000
 /** New review items a session may add: the 2-minute review must keep up with them. */
 export const MAX_NEW_CARDS = 5
 
@@ -480,6 +482,7 @@ let pronRepeat = false
 /** Not yet practised today, and something can listen. */
 function soundDue(now = Date.now()): boolean {
   if (!geminiHearing() && !canListen()) return false
+  if (now - (live.get()?.startedAt ?? now) > SOUND_BY_MS) return false
   const today = dayKey(now)
   return !Object.values(profile.get().pron ?? {}).some((x) => dayKey(x.last) === today)
 }
@@ -733,7 +736,7 @@ async function recapPhase(g: number) {
   const say: Seg[] = []
   if (recap.fixes.length) {
     say.push(en(`Your top ${recap.fixes.length === 1 ? 'fix' : `${recap.fixes.length} fixes`}.`))
-    recap.fixes.forEach((f, i) => { say.push(en(`${['One', 'Two', 'Three'][i]}.`), es(f.fix)); if (f.why) say.push(en(f.why)) })
+    recap.fixes.forEach((f, i) => say.push(en(`${['One', 'Two', 'Three'][i]}.`), es(f.fix)))
   }
   if (noteEs) say.push(es(noteEs)); else say.push(en(noteEn))
   try { await speak(say, g) } catch (e) { if (e instanceof Stop) throw e }

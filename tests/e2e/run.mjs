@@ -148,7 +148,7 @@ await test('session (tap-to-talk): review by voice, role-play with a correction 
   await p.getByText('Useful today · tap to hear').waitFor()
   await p.getByRole('button', { name: /Van a venir seis personas\. Six people are coming\./ }).click()
   await waitSpoken(p, /^Van a venir seis personas\.$/)
-  await p.getByText(/Talk.*0 of 12 min|0 of 12 min/).first().waitFor()
+  await p.getByText(/Talk.*0 of 10 min|0 of 10 min/).first().waitFor()
   const first = posts(p)[0].body
   expect(first.system[1].text.includes('"Van a venir seis personas."'), 'the tutor knows the useful phrases')
   expect(first.model === 'claude-sonnet-5-5', 'model is Sonnet 5.5: ' + first.model)
