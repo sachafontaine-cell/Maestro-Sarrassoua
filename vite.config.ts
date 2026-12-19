@@ -27,8 +27,8 @@ export default defineConfig({
       injectRegister: 'inline',
       includeAssets: ['apple-touch-icon.png', 'favicon.png'],
       manifest: {
-        name: 'Hablemos',
-        short_name: 'Hablemos',
+        name: 'Maestro Sarasua',
+        short_name: 'Maestro Sarasua',
         description: 'Spanish conversation practice, voice first.',
         lang: 'en',
         start_url: BASE,

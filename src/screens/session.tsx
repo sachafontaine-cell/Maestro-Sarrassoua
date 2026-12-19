@@ -206,7 +206,7 @@ function ErrorBox({ l }: { l: Live }) {
     return (
       <div class="err" role="alert">
         <b>The microphone is blocked</b>
-        <span>Chrome: tap the icon left of the address, then Permissions → Microphone → Allow. Installed app: long-press the Hablemos icon → App info → Permissions → Microphone. If your work profile blocks it, you can still type your answers (keyboard button).</span>
+        <span>Chrome: tap the icon left of the address, then Permissions → Microphone → Allow. Installed app: long-press the Maestro Sarasua icon → App info → Permissions → Microphone. If your work profile blocks it, you can still type your answers (keyboard button).</span>
         <button class="btn btn-sm press" onClick={resume}>Try again</button>
       </div>
     )

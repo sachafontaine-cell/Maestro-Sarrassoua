@@ -1,6 +1,8 @@
-# Hablemos
+# Maestro Sarasua
 
 Voice-first Spanish conversation practice for the phone (Pixel, Chrome). Installable, opens offline, 10 to 11 minutes a day.
+
+(Formerly *Hablemos*. Saved progress and old backups keep working: the phone storage and backup format are unchanged.)
 Same family as Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis. The icon is Señor Sarrassoua, my high-school Spanish teacher, saying “¡Hablemos!”.
 
 - **Open it:** https://sachafontaine-cell.github.io/Maestro-Sarrassoua/ then Chrome ⋮ → *Install app* (or *Add to Home screen*).

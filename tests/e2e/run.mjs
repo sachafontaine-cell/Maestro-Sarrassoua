@@ -94,7 +94,7 @@ const SEED_ANSWERS = {
 await test('first run: Home asks for the key; the button leads to Settings → key, the key is checked', async () => {
   const p = await page()
   await p.goto(BASE)
-  await p.getByRole('heading', { name: 'Hablemos' }).waitFor()
+  await p.getByRole('heading', { name: 'Maestro Sarasua' }).waitFor()
   const t = await text(p)
   expect(t.includes('Start a streak'), 'streak shown')
   expect(/Today · Stage 1/i.test(t), 'today card')
@@ -635,7 +635,7 @@ await test('Home nudge: more urgent through the day until practised (reminders a
   expect(!(await text(p)).includes('Daily reminders'), 'no reminder section in Settings')
   await p.waitForTimeout(300)
   await p.goto(BASE)
-  await p.getByText('Keep your streak: 15 minutes today.').waitFor() // 8:30 ladder: 6:30 p.m. nudge at 7 p.m.
+  await p.getByText('Keep your streak: 10 minutes today.').waitFor() // 8:30 ladder: 6:30 p.m. nudge at 7 p.m.
   await p.context().close()
 })
 
@@ -643,13 +643,13 @@ await test('offline: the app opens with no connection once installed', async () 
   const ctx = await browser.newContext({ ...PIXEL })
   const p = await ctx.newPage()
   await p.goto(BASE)
-  await p.getByRole('heading', { name: 'Hablemos' }).waitFor()
+  await p.getByRole('heading', { name: 'Maestro Sarasua' }).waitFor()
   await p.evaluate(() => navigator.serviceWorker.ready)
   await p.reload()
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
   await ctx.setOffline(true)
   await p.reload()
-  await p.getByRole('heading', { name: 'Hablemos' }).waitFor()
+  await p.getByRole('heading', { name: 'Maestro Sarasua' }).waitFor()
   await ctx.close()
 })
 

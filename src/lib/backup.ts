@@ -31,8 +31,8 @@ const hasId = (x: unknown): x is { id: string } => !!x && typeof x === 'object' 
 /** Checks a file before anything is replaced. */
 export function readBackup(raw: unknown): { ok: true; data: Backup } | { ok: false; why: string } {
   const b = raw as Partial<Backup> | null
-  if (!b || typeof b !== 'object' || b.app !== 'hablemos') return { ok: false, why: 'This file is not a Hablemos backup.' }
-  if (b.format !== 1) return { ok: false, why: 'This backup is from a newer version of Hablemos: update the app first.' }
+  if (!b || typeof b !== 'object' || b.app !== 'hablemos') return { ok: false, why: 'This file is not a Maestro Sarasua (Hablemos) backup.' }
+  if (b.format !== 1) return { ok: false, why: 'This backup is from a newer version of Maestro Sarasua: update the app first.' }
   for (const k of ['sessions', 'mistakes', 'cards', 'usage'] as const) {
     const list = b[k]
     if (!Array.isArray(list) || !list.every(hasId)) return { ok: false, why: `The backup is damaged (${k}).` }

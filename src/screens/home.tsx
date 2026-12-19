@@ -43,7 +43,7 @@ export function Home() {
   return (
     <main class="main">
       <div class="between">
-        <div class="brand"><Fleur size={24} /><h1 class="h1">Hablemos</h1></div>
+        <div class="brand"><Fleur size={24} /><h1 class="h1">Maestro Sarasua</h1></div>
         <span class="streak" aria-label={days ? `${days}-day streak` : 'No streak yet'}><Icon.flame />{days ? `${days}-day streak` : 'Start a streak'}</span>
       </div>
 
