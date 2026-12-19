@@ -3,7 +3,7 @@
 // review list).
 // Tap-to-talk by default; hands-free listens by itself after the tutor speaks.
 import { createStore, uid } from './store'
-import { addMistakes, cards, mistakes, profile, saveCards, saveSession, sessions, setProfile, settings } from './data'
+import { addMistakes, cards, mistakes, profile, resumeSnap, saveCards, saveSession, sessions, setProfile, setResume, settings } from './data'
 import { scenario as getScenario } from './curriculum'
 import type { Card, Fix, Mistake, MistakeType, SessionRec, StageId, Word } from './model'
 import { MISTAKE_TYPES } from './model'
@@ -106,6 +106,43 @@ const alive = (g: number) => { if (g !== gen) throw new Stop() }
 
 // ---------------- Starting and ending
 
+// Stopped before the recap? What's needed to continue later is kept on the phone (until the
+// recap, or a new session; only the same day). Nothing extra is sent to the AI.
+export interface Snapshot { day: string; elapsed: number; live: Live; history: Msg[]; lastSay: Seg[]; lastSayId: string; wrapSent: boolean }
+let resumed = false
+function saveResume(l: Live) {
+  if (l.phase === 'recap' || l.phase === 'done' || (l.turns === 0 && l.review.index === 0)) return
+  const snap: Snapshot = { day: dayKey(Date.now()), elapsed: Date.now() - l.startedAt, live: { ...l, status: 'idle', interim: '', error: undefined, awaitingAck: undefined, pinned: [], recap: undefined }, history, lastSay, lastSayId, wrapSent }
+  setResume(JSON.parse(JSON.stringify(snap)))
+}
+/** Today's unfinished session, if any: minutes done and the scenario. */
+export function unfinished(now = Date.now()): Snapshot | null {
+  const s = resumeSnap.get() as Snapshot | null
+  return s && s.day === dayKey(now) && s.live ? s : null
+}
+/** Continues today's unfinished session where it stopped. */
+export function resumeSession(handsFree: boolean) {
+  const s = unfinished()
+  if (!s) return
+  unlockSpeech()
+  void loadVoices()
+  endQuietly()
+  const g = ++gen
+  history = s.history ?? []
+  lastSay = s.lastSay ?? []
+  lastSayId = s.lastSayId ?? ''
+  wrapSent = !!s.wrapSent
+  hfHint = false
+  modeNote = null
+  paused = null
+  resumed = true
+  // The sound of the day is not picked up halfway: on to the conversation.
+  const phase = s.live.phase === 'sound' ? 'talk' : s.live.phase
+  live.set({ ...s.live, phase, sound: undefined, handsFree, startedAt: Date.now() - s.elapsed, status: 'idle', interim: '' })
+  void keepAwake(true)
+  void run(g)
+}
+
 export interface StartOpts { handsFree: boolean; scenario: string }
 
 export function startSession(o: StartOpts) {
@@ -124,6 +161,8 @@ export function startSession(o: StartOpts) {
   wrapSent = false
   modeNote = null
   paused = null
+  resumed = false
+  setResume(null)
   live.set({
     id: uid(), stage: p.stage, scenario: o.scenario, handsFree: o.handsFree, phase: items.length ? 'review' : 'talk', status: 'idle',
     startedAt: now, review: { items, index: 0 }, bubbles: [], interim: '', mistakes: [], words: [], asks: 0, turns: 0, myWords: 0, tutorWords: 0, struggle: false, looked: [], pinned: [],
@@ -170,7 +209,7 @@ export function endQuietly() {
   injected = null
   acker = null
   const l = live.get()
-  if (l && l.phase !== 'done' && (l.turns > 0 || l.review.index > 0)) saveRecord(l, false)
+  if (l && l.phase !== 'done' && (l.turns > 0 || l.review.index > 0)) { saveRecord(l, false); saveResume(l) }
   live.set(null)
   void keepAwake(false)
 }
@@ -458,6 +497,7 @@ async function reviewLoop(g: number) {
     // A miss stays on screen until "Next" (hands-free: it was said, move on).
     if (!live.get()!.handsFree) { if (gr === 'right') await new Promise((r) => setTimeout(r, 900)); else await waitAck(g, 'review') }
     patch((cur) => ({ review: { ...cur.review, index: cur.review.index + 1, shown: undefined } }))
+    saveResume(live.get()!)
   }
   patch({ phase: 'talk' })
 }
@@ -483,6 +523,7 @@ let pronRepeat = false
 function soundDue(now = Date.now()): boolean {
   if (!geminiHearing() && !canListen()) return false
   if (now - (live.get()?.startedAt ?? now) > SOUND_BY_MS) return false
+  if (history.length) return false // continuing a conversation: straight back to it
   const today = dayKey(now)
   return !Object.values(profile.get().pron ?? {}).some((x) => dayKey(x.last) === today)
 }
@@ -584,6 +625,7 @@ async function talkLoop(g: number) {
     await speak([en(HF_HINT), en('Useful today:'), ...getScenario(l.scenario).phrases.flatMap(([s, t]) => [es(s), en(t)])], g)
   }
   if (!history.length) await tutorTurn([{ role: 'user', content: START }], g)
+  else if (resumed && lastSay.length) { resumed = false; await speak(lastSay, g) }
   for (;;) {
     alive(g)
     const heard = await hear(g)
@@ -670,6 +712,7 @@ async function tutorTurn(add: Msg[], g: number): Promise<boolean> {
         }
       })
       saveRecord(live.get()!, false)
+      saveResume(live.get()!)
       await q.drain()
       alive(g)
       return notes.done
@@ -699,6 +742,7 @@ async function recapPhase(g: number) {
   alive(g)
   const l = live.get()!
   patch({ phase: 'recap', status: 'thinking', interim: '', error: undefined })
+  setResume(null)
   const minutes = Math.max(1, Math.round((Date.now() - l.startedAt) / 60000))
   const reviewed = l.review.items.filter((x) => x.grade).length
   const reviewOk = l.review.items.filter((x) => x.grade && x.grade !== 'wrong').length

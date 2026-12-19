@@ -11,6 +11,12 @@ export const cards = createStore<Record<string, Card>>({})
 export const usage = createStore<Usage[]>([])
 
 export const loaded = createStore(false)
+/** A session stopped before its recap (lib/session.ts), to continue where you left off. */
+export const resumeSnap = createStore<unknown>(null)
+export function setResume(v: unknown) {
+  resumeSnap.set(v ?? null)
+  if (v) put('kv', 'resume', v); else del('kv', 'resume')
+}
 
 /** Reads everything from the phone once, at start (a few milliseconds). */
 export async function load() {
@@ -24,6 +30,7 @@ export async function load() {
   mistakes.set(ms.map(([, m]) => m).sort((a, b) => a.at - b.at))
   cards.set(Object.fromEntries(cs))
   usage.set(us.map(([, u]) => u).sort((a, b) => a.at - b.at))
+  resumeSnap.set(k.resume ?? null)
   loaded.set(true)
 }
 

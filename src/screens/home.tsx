@@ -1,10 +1,10 @@
 // Home: one big button for today's session, today's scenario, and the streak.
-import { cards, mistakes, profile, sessions, setProfile, settings } from '../lib/data'
+import { cards, mistakes, profile, resumeSnap, sessions, setProfile, settings } from '../lib/data'
 import { scenario as getScenario, STAGES, stageScenarios, REGIONS } from '../lib/curriculum'
 import { dayKey, pickScenario, priorFrom, rankWeak, streak, todayScenario, lastPracticed, weakness } from '../lib/plan'
 import { dueCards } from '../lib/srs'
 import { go, open, overlays } from '../lib/nav'
-import { startSession } from '../lib/session'
+import { resumeSession, startSession, unfinished } from '../lib/session'
 import { Fleur, Icon, Sheet } from '../ui'
 import { useEffect } from 'preact/hooks'
 import { URGENT_TEXT, urgency } from '../lib/reminders'
@@ -16,6 +16,8 @@ export function Home() {
   const ss = sessions.use()
   const ms = mistakes.use()
   const cs = cards.use()
+  resumeSnap.use()
+  const left = unfinished(Date.now())
   overlays.use()
   const now = Date.now()
   const list = Object.values(ss)
@@ -94,12 +96,24 @@ export function Home() {
           </>
         ) : (
           <>
-            <button class="btn btn-primary btn-big press" onClick={() => start(s.handsFreeDefault)}>
-              {s.handsFreeDefault && <Icon.car />}{doneToday.length ? 'Practice again' : 'Start today’s session'}
-            </button>
-            <button class="btn btn-quiet press" onClick={() => start(!s.handsFreeDefault)}>
-              {s.handsFreeDefault ? <><Icon.mic />Start with the screen</> : <><Icon.car />Start hands-free</>}
-            </button>
+            {left ? (
+              <>
+                <button class="btn btn-primary btn-big press" onClick={() => { resumeSession(s.handsFreeDefault); go('session') }}>
+                  {s.handsFreeDefault && <Icon.car />}Continue where you left off
+                </button>
+                <p class="muted tcenter">{getScenario(left.live.scenario).title} · {Math.max(1, Math.round(left.elapsed / 60000))} of 10 min done</p>
+                <button class="btn btn-quiet press" onClick={() => start(s.handsFreeDefault)}>Start a new session instead</button>
+              </>
+            ) : (
+              <>
+                <button class="btn btn-primary btn-big press" onClick={() => start(s.handsFreeDefault)}>
+                  {s.handsFreeDefault && <Icon.car />}{doneToday.length ? 'Practice again' : 'Start today’s session'}
+                </button>
+                <button class="btn btn-quiet press" onClick={() => start(!s.handsFreeDefault)}>
+                  {s.handsFreeDefault ? <><Icon.mic />Start with the screen</> : <><Icon.car />Start hands-free</>}
+                </button>
+              </>
+            )}
           </>
         )}
       </div>

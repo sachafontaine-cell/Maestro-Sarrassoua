@@ -559,6 +559,34 @@ await test('how far you’ve come: a weekly note on Home leads to the comparison
   await p.context().close()
 })
 
+await test('stopped early: Home offers to continue where you left off; it picks up the conversation', async () => {
+  const p = await page()
+  await addKey(p)
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await toTalk(p)
+  await p.getByText('¿Qué limpio primero hoy, la cocina o el baño?').waitFor()
+  await speakTurn(p, 'La cocina primero')
+  await p.locator('.bubble.tutor').nth(1).waitFor()
+  await p.waitForFunction(() => !document.querySelector('.bubble.tutor .dots'))
+  await p.waitForTimeout(400)
+  const last = (await p.locator('.bubble.tutor').last().innerText()).split('\n')[0].slice(0, 12)
+  // Leave mid-session (back to Home).
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Continue where you left off' }).waitFor()
+  await p.reload() // survives closing the app
+  await p.getByRole('button', { name: 'Continue where you left off' }).click()
+  await p.getByText('La cocina primero').waitFor() // the conversation so far is back
+  // Her last line is said again (the page was reloaded, so everything spoken is new).
+  await p.waitForFunction((t) => window.__spoken.some((s) => s.text.includes(t)), last)
+  await speakTurn(p, 'terminar')
+  await p.getByRole('button', { name: 'Done' }).waitFor({ timeout: 15000 })
+  await p.getByRole('button', { name: 'Done' }).click()
+  await p.getByText(/Practice again|Start today’s session/).first().waitFor()
+  expect(await p.getByText('Continue where you left off').count() === 0, 'nothing left to continue after the recap')
+  await p.context().close()
+})
+
 await test('backup: export without the key, import restores', async () => {
   const p = await page()
   await addKey(p)
